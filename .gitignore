@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+screenshots/
+deploy_verification/
+.DS_Store

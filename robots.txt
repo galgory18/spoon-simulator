@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://galgory18.github.io/spoon-simulator/sitemap.xml

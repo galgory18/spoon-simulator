@@ -1,0 +1,83 @@
+{
+  "as_of": "2026-12-23",
+  "years": 10,
+  "start_year": 2026,
+  "inflation": 2.4,
+  "living_default": 2000000,
+  "emergency_months": 3,
+  "forced_sale_haircut": 0.85,
+  "spoons": {
+    "bronze": { "name": "동수저", "initial": 30000000, "income": 2600000, "class": "bronze" },
+    "silver": { "name": "은수저", "initial": 100000000, "income": 3500000, "class": "silver" },
+    "gold": { "name": "금수저", "initial": 300000000, "income": 5500000, "class": "gold" }
+  },
+  "class_2026": { "gold": 300000000, "silver": 100000000 },
+  "class_2036": { "gold": 380000000, "silver": 127000000 },
+  "class_2036_note": "2026년 경계(금 3억·은 1억) × 물가 2.4% 10년(×1.267)",
+  "scenarios": {
+    "down": { "name": "금리 하락", "base_rate": 2.5, "label": "기준금리 2.50%" },
+    "flat": { "name": "금리 보합", "base_rate": 3.25, "label": "기준금리 3.25%" },
+    "up":   { "name": "금리 상승", "base_rate": 4.5,  "label": "기준금리 4.50%" }
+  },
+  "rates": {
+    "base_rate_now": 3.25,
+    "mortgage_spread": 1.45,
+    "deposit_spread": -0.25,
+    "term_months": 360
+  },
+  "strategies": {
+    "ai": {
+      "name": "AI 1위만",
+      "short": "AI 1위 집중",
+      "weights": { "house": 70, "stock": 25, "deposit": 5 },
+      "dsr_cap": 0.4,
+      "stress_add": 0.75,
+      "dividend_yield": 1.5,
+      "returns": {
+        "down": { "house": 9.0, "stock": 15.0 },
+        "flat": { "house": 4.0, "stock": 5.5 },
+        "up":   { "house": -3.5, "stock": -4.0 }
+      },
+      "targets": {
+        "house": { "category": "places-realestate", "name": "세종시", "score": 77.4, "rank": 1 },
+        "stock": { "category": "services-financial", "name": "KB국민은행", "score": 578.0, "rank": 1 },
+        "hot":   { "category": "places-cafes", "name": "컴포즈커피", "score": 194.1, "rank": 1 },
+        "deposit": { "category": "services-financial-banks", "name": "카카오뱅크", "score": 317.4, "rank": 1 }
+      }
+    },
+    "div": {
+      "name": "공식 계산 분산",
+      "short": "보수 분산",
+      "weights": { "house": 40, "stock": 35, "deposit": 25 },
+      "dsr_cap": 0.2,
+      "stress_add": 3.0,
+      "dividend_yield": 2.0,
+      "returns": {
+        "down": { "house": 5.5, "stock": 7.6 },
+        "flat": { "house": 3.5, "stock": 6.5 },
+        "up":   { "house": 1.0, "stock": 4.6 }
+      },
+      "targets": {
+        "house": { "category": "places-realestate", "name": "수도권·지방 분산 바스켓", "score": null, "rank": null },
+        "stock": { "category": "services-financial-investing", "name": "시장 바스켓(국내 주식형 ETF 가정)", "score": null, "rank": null },
+        "deposit": { "category": "services-financial-banks", "name": "예금자보호 1억 한도 내 분산 + ISA", "score": null, "rank": null }
+      }
+    }
+  },
+  "tax": {
+    "acq_rate_low": 0.01,
+    "acq_rate_high": 0.03,
+    "acq_mid_low": 600000000,
+    "acq_mid_high": 900000000,
+    "edu_surcharge": 0.1,
+    "broker_fee": 0.004,
+    "holding_rate": 0.0015,
+    "fin_tax": 0.154,
+    "isa_exempt": 2000000,
+    "isa_rate": 0.099,
+    "sale_tax_cap": 1200000000,
+    "lt_deduction": 0.8,
+    "basic_deduction": 2500000,
+    "sale_tax_rate": 0.22
+  }
+}
