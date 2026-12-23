@@ -190,7 +190,7 @@ def main():
         check("pc.home.jsonld", all(t in ltypes for t in ("WebSite", "WebApplication", "Dataset", "FAQPage")), ltypes)
         check("pc.home.disclaimer_first_screen", page.locator(".disclaimer-strip").is_visible() and "투자 권유 아님" in page.inner_text(".disclaimer-strip"))
         check("pc.home.1tap_buttons", page.locator(".qs-btn[data-spoon]").count() == 3)
-        check("pc.home.data_state", "데이터 정상" in page.inner_text("#data-state") and "2026-52" in page.inner_text("#data-sub"), page.inner_text("#data-sub"))
+        check("pc.home.data_state", "데이터 정상" in page.inner_text("#data-state") and KO["week"] in page.inner_text("#data-sub"), page.inner_text("#data-sub"))
         # OG 이미지 실제 크기
         st, img = http_get(urllib.parse.urljoin(base + "/", "assets/og/default.png")) if base.startswith("http") else (0, b"")
         check("pc.home.og_image_1200x630", st == 200 and png_dims(img) == (1200, 630), {"status": st, "dims": png_dims(img)})
@@ -226,7 +226,10 @@ def main():
         check("pc.v11.faq_numbers", "7억 669만 원" in faq_txt and "4억 1,607만 원" in faq_txt and "2억 9,062만 원 앞섭니다" in faq_txt and "33.6%" in faq_txt and "602.3만 원 많습니다" in faq_txt and "원로" not in faq_txt)
         check("pc.pr1.faq_new", "KB국민은행·컴포즈커피 주식을 그대로 살 수 있나요?" in faq_txt and "교육용 대체 매핑 규칙" in faq_txt and "순수 비중 비교" in faq_txt and "KB금융(105560)" in faq_txt)
         sb_txt = page.inner_text("#source-banner")
-        check("pc.v11.source_banner", "실시간 API 아님" in sb_txt and "genrank-public-web" in sb_txt and "genrank-api-v2" in sb_txt and "GENRANK_API_KEY" in sb_txt)
+        if SNAP["meta"].get("source") == "genrank-api-v2":
+            check("pc.v11.source_banner", "GenRank API v2" in sb_txt and "genrank-api-v2" in sb_txt and "실시간 호출하지 않고" in sb_txt and KO["week"] in sb_txt, sb_txt[:160])
+        else:
+            check("pc.v11.source_banner", "실시간 API 아님" in sb_txt and "genrank-public-web" in sb_txt and "genrank-api-v2" in sb_txt and "GENRANK_API_KEY" in sb_txt)
         check("pc.v11.desktop_sticky_hidden", not page.locator("#mobile-sticky").is_visible())
 
         # ---- B3. PR #1 보완: 주식 버킷 대체 매핑 표 · 비교 방식(순수 비중 비교) 토글

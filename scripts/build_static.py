@@ -640,11 +640,21 @@ def faq_pairs(S, P):
                    b_down, ai_cap, won(bd_ai["loan0"]), won(bd_ai["pay0"]), won(bronze["income"]), pct(bd_ai["payRatio0"]), won(living), deficit / 1e4,
                    P["emergency_months"], bd_ai["cashZeroYear"] or 0, bd_ai["forcedSaleYear"] or 0,
                    div_cap, won(bd_div["netWorth"]), won(bd_ai["netWorth"]), won(abs(bd_gap)), "많습니다" if bd_gap < 0 else "적습니다")))
-    qa.append(("숫자는 어디서 오나요?",
-               "순위·점수·측정 주는 GenRank.com 공개 지수 페이지(측정 주 %s · %s 에디션)에서 옮긴 오프라인 스냅샷입니다(meta.source: genrank-public-web · 실시간 API 아님). "
-               "금리·세금·DSR 규칙은 한국은행·금융위원회·지방세법·KOSIS·한국부동산원 공개 자료를 %s에 확인했습니다. "
-               "저장소에 GENRANK_API_KEY를 Secret으로 넣고 주간 워크플로(update-genrank.yml)를 실행하면 GenRank API v2가 같은 형식의 스냅샷을 새로 받아 meta.source: genrank-api-v2로 다시 빌드합니다(키는 저장소·화면에 남지 않음)." % (
-                   week, edition, P.get("as_of", "2026-12-23"))))
+    meta_info = S.get("meta") or {}
+    if meta_info.get("source") == "genrank-api-v2":
+        src_answer = (
+            "순위·점수·측정 주는 GenRank API v2 응답으로 주간 워크플로(update-genrank.yml)가 받아 빌드한 스냅샷입니다(측정 주 %s · %s 에디션 · meta.source: genrank-api-v2 · API 호출 %s회). "
+            "사이트는 방문 시점에 외부 API를 실시간으로 호출하지 않고 빌드된 정적 스냅샷을 보여 줍니다(실시간 API 아님). "
+            "금리·세금·DSR 규칙은 한국은행·금융위원회·지방세법·KOSIS·한국부동산원 공개 자료를 %s에 확인했습니다. "
+            "저장소 Secret에 GENRANK_API_KEY를 넣고 주간 워크플로를 실행하면 GenRank API v2가 같은 형식의 스냅샷을 새로 받아 meta.source: genrank-api-v2로 다시 빌드합니다(키는 저장소·화면에 남지 않음)." % (
+                week, edition, meta_info.get("api_calls", "—"), P.get("as_of", "2026-12-23")))
+    else:
+        src_answer = (
+            "순위·점수·측정 주는 GenRank.com 공개 지수 페이지(측정 주 %s · %s 에디션)에서 옮긴 오프라인 스냅샷입니다(meta.source: genrank-public-web · 실시간 API 아님). "
+            "금리·세금·DSR 규칙은 한국은행·금융위원회·지방세법·KOSIS·한국부동산원 공개 자료를 %s에 확인했습니다. "
+            "저장소에 GENRANK_API_KEY를 Secret으로 넣고 주간 워크플로(update-genrank.yml)를 실행하면 GenRank API v2가 같은 형식의 스냅샷을 새로 받아 meta.source: genrank-api-v2로 다시 빌드합니다(키는 저장소·화면에 남지 않음)." % (
+                week, edition, P.get("as_of", "2026-12-23")))
+    qa.append(("숫자는 어디서 오나요?", src_answer))
     qa.append(("실제 투자 조언인가요?",
                "아닙니다. 투자 권유가 아닌 교육용 비교 시뮬레이션입니다. 수익률(부동산·주식)·금리·물가상승률(%.1f%%)·강제매각 시가 %.0f%%는 모두 설명을 위한 가정이며 미래를 예측하지 않습니다. 세금·대출 한도·양도세는 간이 계산이므로 실제 계약 전 금융기관·세무 전문가의 확인이 필요합니다." % (
                    P["inflation"], P["forced_sale_haircut"] * 100)))
@@ -897,11 +907,60 @@ def build_index(S, P, F, site_url):
         '</div>'
     )
 
+    if src_is_api:
+        data_sub_text = "GenRank API v2 자동 갱신 스냅샷 · 실시간 API 아님 · 측정 주 %s · %s 에디션 · 생성 %s KST" % (
+            esc(week), esc(edition), NOW.strftime('%Y-%m-%d %H:%M'))
+        src_block4 = f"""<div class="subhead"><h3>④ GenRank 데이터 — GenRank API v2 스냅샷을 주간 워크플로가 자동 갱신합니다</h3><span class="aside">실시간 API 아님</span></div>
+    <div class="two-col">
+      <div class="note-box" id="source-now">
+        <h4>지금 배포된 데이터 (GenRank API v2 스냅샷)</h4>
+        <ul>
+          <li><b>meta.source: {esc(meta_source)}</b> — {esc(src_label)} · API 호출 {esc(S['meta'].get('api_calls', '—'))}회</li>
+          <li>측정 주 <b>{esc(week)}</b> · <b>{esc(edition)}</b> 에디션 · 생성 {NOW.strftime('%Y-%m-%d %H:%M')} KST</li>
+          <li>사이트는 정적 HTML·JS로만 동작하고 방문자의 브라우저에서 GenRank API를 호출하지 않습니다(외부 요청 0건).</li>
+          <li>따라서 화면의 순위·점수는 이 스냅샷 시점의 값이며 실시간 순위가 아닙니다.</li>
+        </ul>
+      </div>
+      <div class="note-box" id="source-later">
+        <h4>다음 자동 갱신 (매주 월요일 06:00 KST)</h4>
+        <ul>
+          <li>저장소 Secret의 <code>GENRANK_API_KEY</code>로 <code>.github/workflows/update-genrank.yml</code>이 매주 월요일 06:00 KST(또는 Actions 탭의 Run workflow)에 실행됩니다.</li>
+          <li><code>scripts/fetch_genrank.py</code>가 GenRank API v2(<code>/api/v2/runs·categories·rankings·questions</code>)로 데이터를 받아 <code>data/snapshot.json</code>을 <b>meta.source: genrank-api-v2</b>로 교체하고 정적 페이지·OG를 다시 빌드해 커밋합니다.</li>
+          <li>키는 Actions Secret의 환경변수로만 쓰이고 저장소·화면·로그에 남지 않습니다.</li>
+          <li>키 없이 공개 지수 페이지에서 오프라인 시드를 다시 만들려면 <code>scripts/build_seed_snapshot.py</code>를 씁니다(meta.source: genrank-public-web · 오프라인 스냅샷).</li>
+        </ul>
+      </div>
+    </div>"""
+    else:
+        data_sub_text = "GenRank.com 공개 지수 페이지 오프라인 스냅샷 · 실시간 API 아님 · 측정 주 %s · %s 에디션 · 생성 %s KST" % (
+            esc(week), esc(edition), NOW.strftime('%Y-%m-%d %H:%M'))
+        src_block4 = f"""<div class="subhead"><h3>④ GenRank 데이터 — 지금의 스냅샷과 앞으로의 API v2 자동 갱신은 다릅니다</h3><span class="aside">실시간 API 아님</span></div>
+    <div class="two-col">
+      <div class="note-box" id="source-now">
+        <h4>지금 배포된 데이터 (오프라인 스냅샷)</h4>
+        <ul>
+          <li><b>meta.source: {esc(meta_source)}</b> — {esc(src_label)}</li>
+          <li>측정 주 <b>{esc(week)}</b> · <b>{esc(edition)}</b> 에디션 · 생성 {NOW.strftime('%Y-%m-%d %H:%M')} KST</li>
+          <li>사이트는 정적 HTML·JS로만 동작하고 방문자의 브라우저에서 GenRank API를 호출하지 않습니다(외부 요청 0건).</li>
+          <li>따라서 화면의 순위·점수는 이 스냅샷 시점의 값이며 실시간 순위가 아닙니다.</li>
+        </ul>
+      </div>
+      <div class="note-box" id="source-later">
+        <h4>GENRANK_API_KEY 연결 후 (자동 갱신)</h4>
+        <ul>
+          <li>GitHub 저장소 Secret에 <code>GENRANK_API_KEY</code>를 등록하면 <code>.github/workflows/update-genrank.yml</code>이 매주 월요일 06:00 KST(또는 Actions 탭의 Run workflow)에 실행됩니다.</li>
+          <li><code>scripts/fetch_genrank.py</code>가 GenRank API v2(<code>/api/v2/runs·categories·rankings·questions</code>)로 데이터를 받아 <code>data/snapshot.json</code>을 <b>meta.source: genrank-api-v2</b>로 교체하고 정적 페이지·OG를 다시 빌드해 커밋합니다.</li>
+          <li>키는 Actions Secret의 환경변수로만 쓰이고 저장소·화면·로그에 남지 않습니다.</li>
+          <li>실행 1회 후 <code>data/snapshot.json</code>의 <code>meta.source</code>가 <code>genrank-api-v2</code>로 바뀌었는지로 확인합니다.</li>
+        </ul>
+      </div>
+    </div>"""
+
     body = f"""
 <div class="statusbar">
   <div class="wrap">
     <span class="state-ok" id="data-state"><span class="dot"></span>데이터 정상</span>
-    <span class="state-sub" id="data-sub">GenRank.com 공개 지수 페이지 오프라인 스냅샷 · 실시간 API 아님 · 측정 주 {esc(week)} · {esc(edition)} 에디션 · 생성 {NOW.strftime('%Y-%m-%d %H:%M')} KST</span>
+    <span class="state-sub" id="data-sub">{data_sub_text}</span>
   </div>
   <div class="wrap"><div class="banner" id="banner" role="status" aria-live="polite"></div></div>
 </div>
@@ -1065,27 +1124,7 @@ def build_index(S, P, F, site_url):
         </ul>
       </div>
     </div>
-    <div class="subhead"><h3>④ GenRank 데이터 — 지금의 스냅샷과 앞으로의 API v2 자동 갱신은 다릅니다</h3><span class="aside">실시간 API 아님</span></div>
-    <div class="two-col">
-      <div class="note-box" id="source-now">
-        <h4>지금 배포된 데이터 (오프라인 스냅샷)</h4>
-        <ul>
-          <li><b>meta.source: {esc(meta_source)}</b> — {esc(src_label)}</li>
-          <li>측정 주 <b>{esc(week)}</b> · <b>{esc(edition)}</b> 에디션 · 생성 {NOW.strftime('%Y-%m-%d %H:%M')} KST</li>
-          <li>사이트는 정적 HTML·JS로만 동작하고 방문자의 브라우저에서 GenRank API를 호출하지 않습니다(외부 요청 0건).</li>
-          <li>따라서 화면의 순위·점수는 이 스냅샷 시점의 값이며 실시간 순위가 아닙니다.</li>
-        </ul>
-      </div>
-      <div class="note-box" id="source-later">
-        <h4>GENRANK_API_KEY 연결 후 (자동 갱신)</h4>
-        <ul>
-          <li>GitHub 저장소 Secret에 <code>GENRANK_API_KEY</code>를 등록하면 <code>.github/workflows/update-genrank.yml</code>이 매주 월요일 06:00 KST(또는 Actions 탭의 Run workflow)에 실행됩니다.</li>
-          <li><code>scripts/fetch_genrank.py</code>가 GenRank API v2(<code>/api/v2/runs·categories·rankings·questions</code>)로 데이터를 받아 <code>data/snapshot.json</code>을 <b>meta.source: genrank-api-v2</b>로 교체하고 정적 페이지·OG를 다시 빌드해 커밋합니다.</li>
-          <li>키는 Actions Secret의 환경변수로만 쓰이고 저장소·화면·로그에 남지 않습니다.</li>
-          <li>실행 1회 후 <code>data/snapshot.json</code>의 <code>meta.source</code>가 <code>genrank-api-v2</code>로 바뀌었는지로 확인합니다.</li>
-        </ul>
-      </div>
-    </div>
+    {src_block4}
   </section>
 
   <section class="block" id="explore">
@@ -1341,9 +1380,11 @@ def build_category(S, P, F, site_url, key):
 
     qs = []
     for qq in c.get("questions", []):
-        tops = " · ".join(" ".join(["%d." % (i + 1), t]) for i, t in enumerate(qq.get("top", [])))
-        qs.append('<li><a href="%s%s" target="_blank" rel="noopener">%s</a><div class="top">상위: %s</div></li>' % (
-            GENRANK, esc(qq["href"]), esc(qq["text"]), esc(tops)))
+        qtop = qq.get("top") or []
+        tops = " · ".join(" ".join(["%d." % (i + 1), t]) for i, t in enumerate(qtop))
+        top_html = ('<div class="top">상위: %s</div>' % esc(tops)) if qtop else ""
+        qs.append('<li><a href="%s%s" target="_blank" rel="noopener">%s</a>%s</li>' % (
+            GENRANK, esc(qq["href"]), esc(qq["text"]), top_html))
 
     # 이 지수가 시뮬레이터에서 맡는 역할과, 그 지수가 1위일 때의 10년 결과 몇 가지
     rows = []

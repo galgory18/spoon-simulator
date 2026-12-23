@@ -7,7 +7,7 @@
 - 금리 시나리오: `/scenario/down/` · `/scenario/flat/` · `/scenario/up/`
 - GenRank 지수별 리포트: `/category/{key}/` (16장)
 - 장르: 교육용 비교 시뮬레이션 (설치 없음 · 무료 · 서버 호출 없음 · 정적 사이트)
-- 데이터: **GenRank.com 공개 지수 페이지 오프라인 스냅샷** (측정 주 2026-52 · 2026-12-20 에디션 · `meta.source: genrank-public-web` · **실시간 API 아님**)
+- 데이터: **GenRank API v2 스냅샷** (측정 주 2026-12-20 · 2026-12-20 에디션 · `meta.source: genrank-api-v2` · API 호출 34회 · 생성 2026-12-23T16:00:57+09:00 · **방문 시 실시간 API 아님**)
 - 출품: **GenRank 개발·영상 공모전 2027 — 개발 트랙** 후보작 (GenRank.com과 무관한 별도 제작물)
 - 버전: **v1.1 보완** — 뮤즈 리뷰(#211) 9건 반영(`fix/muse-review-v1.1`) + PR #1 추가 보완 2건(주식 버킷 거래 가능 여부·대체 매핑 / 비교 방식 토글·순수 비중 비교)
 
@@ -246,10 +246,11 @@ LTV·신용대출·전세대출·종합부동산세·다주택 중과·지역별
 
 ## 4. GenRank.com 연결 — 스냅샷과 API v2 (둘은 다릅니다)
 
-### 지금 배포된 데이터: 오프라인 스냅샷 (실시간 API 아님)
-- `data/snapshot.json` — GenRank.com **공개 지수 페이지**에서 옮긴 오프라인 시드. `meta.source: genrank-public-web`.
-- 측정 주 **2026-52** · **2026-12-20** 에디션. 16개 지수 각각 이름·순위 브랜드 수·질문 수·상위 10개 브랜드(순위·점수·GenRank 링크)·질문과 상위 3개·측정 주를 담습니다.
+### 지금 배포된 데이터: GenRank API v2 스냅샷 (2026-12-20 주 · 방문 시 실시간 API 아님)
+- `data/snapshot.json` — GenRank API v2 응답으로 받은 라이브 스냅샷. `meta.source: genrank-api-v2` · `generated_at: 2026-12-23T16:00:57+09:00` · `api_calls: 34`.
+- 측정 주 **2026-12-20** · **2026-12-20** 에디션(API v2는 주를 날짜 `YYYY-MM-DD` 형식으로, 추이 `weeks`는 최근 8주 날짜로 내려줍니다). 16개 지수 각각 이름·브랜드 수·질문 수·상위 10개 브랜드(순위·점수 소수 4자리·전주 순위 `previous_rank`·GenRank 링크)·질문 목록·측정 주를 담습니다. API v2의 질문 응답은 `top`(질문별 상위 브랜드)을 빈 배열로 내려주므로 카테고리 페이지 질문의 ‘상위’ 줄은 생략됩니다.
 - 사이트는 정적 HTML·JS만으로 동작하며 **방문자 브라우저에서 GenRank API를 호출하지 않습니다**(외부 요청 0건). 화면의 순위·점수는 이 스냅샷 시점의 값이며 실시간 순위가 아닙니다.
+- 키 없이 공개 지수 페이지에서 **오프라인 시드**를 다시 만들 수도 있습니다(`scripts/build_seed_snapshot.py` · `meta.source: genrank-public-web`).
 
 | # | GenRank 지수 (key) | 1위 | 점수 | 시뮬레이터에서 |
 |---|---|---|---|---|
@@ -263,8 +264,8 @@ LTV·신용대출·전세대출·종합부동산세·다주택 중과·지역별
 | 8 | 부동산 중개업소 (`services-realestate-agents`) | 네이버 부동산 | 253.9 | 중개 1위 |
 | 9~16 | 외식 프랜차이즈 · 식당 · 음식 배달·밀키트 · 통신 · 여행 및 교통 · 피트니스 · 영상 스트리밍 앱 · 호스팅·클라우드·도메인 | — | — | 지수별 리포트 |
 
-### `GENRANK_API_KEY` 연결 후: API v2 자동 갱신
-- GitHub 저장소 **Settings → Secrets and variables → Actions → New repository secret** 에 `GENRANK_API_KEY`를 등록합니다.
+### API v2 자동 갱신 (현재 이 방식으로 갱신됨 · `GENRANK_API_KEY`)
+- GitHub 저장소 **Settings → Secrets and variables → Actions → New repository secret** 에 `GENRANK_API_KEY`를 등록합니다(이미 등록됨).
 - `.github/workflows/update-genrank.yml`이 **매주 월요일 06:00 KST(일 21:00 UTC)** 또는 **Actions 탭 → update-genrank-snapshot → Run workflow**(수동)로 실행됩니다.
 - `scripts/fetch_genrank.py`가 GenRank API v2(모두 GET, `Authorization: Bearer $GENRANK_API_KEY`)로 데이터를 받아 `data/snapshot.json`을 **`meta.source: genrank-api-v2`**로 교체하고 `build_static.py`를 실행해 정적 페이지·OG·`data.js`를 다시 빌드한 뒤 커밋·푸시합니다.
 
@@ -273,7 +274,7 @@ LTV·신용대출·전세대출·종합부동산세·다주택 중과·지역별
 | `GET /api/v2/runs?language=ko&weeks=8` | 완료된 측정 주 파악 |
 | `GET /api/v2/categories?language=ko&limit=1000` | 지수 트리·이름·브랜드/질문 수 |
 | `GET /api/v2/categories/{key}/rankings?language=ko&limit=10` | 지수별 상위 10개 브랜드 |
-| `GET /api/v2/categories/{key}/questions?language=ko&limit=12` | 지수별 질문·상위 브랜드 |
+| `GET /api/v2/categories/{key}/questions?language=ko&limit=12` | 지수별 질문 목록 (현재 응답의 `top`은 빈 배열) |
 
 - 키는 오직 Actions Secret의 환경변수로만 쓰이고 저장소·클라이언트 코드·화면·로그 어디에도 남지 않습니다.
 - **확인 방법:** 실행 1회 후 `data/snapshot.json`의 `meta.source`가 `genrank-api-v2`인지, 홈 상단 상태바·안내 배너가 "GenRank API v2 자동 갱신 스냅샷"으로 바뀌었는지 봅니다.
@@ -338,7 +339,7 @@ spoon_simulator/
 │   ├── js/app.js               # UI·URL 상태·차트·공유 카드·체크리스트·상태 배너·모바일 스티키 바
 │   └── og/*.png                # 1200×630 (23장)
 ├── data/
-│   ├── snapshot.json           # GenRank 공개 지수 시드 (16개, meta.source: genrank-public-web)
+│   ├── snapshot.json           # GenRank 스냅샷 (16개, 현재 meta.source: genrank-api-v2 · 키 없는 시드는 genrank-public-web)
 │   ├── model_params.json       # 모든 계산 파라미터·가정 (단일 출처)
 │   └── facts.json              # 공식·출처·메모
 ├── scripts/

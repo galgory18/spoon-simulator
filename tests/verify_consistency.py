@@ -231,7 +231,17 @@ check("source.home_explanation", not miss_src, miss_src)
 need_src_readme = ["genrank-public-web", "genrank-api-v2", "실시간 API 아님", "GENRANK_API_KEY", "Run workflow", "update-genrank.yml"]
 miss_sr = [x for x in need_src_readme if x not in README]
 check("source.readme_explanation", not miss_sr, miss_sr)
-check("source.meta_is_public_web", SNAP["meta"].get("source") == "genrank-public-web")
+meta_source = SNAP["meta"].get("source")
+ko_week = SNAP["langs"]["ko"]["week"]
+check("source.meta_is_supported", meta_source in ("genrank-api-v2", "genrank-public-web"), meta_source)
+check("source.home_matches_meta", ("meta.source: %s" % meta_source) in INDEX and ("측정 주 %s" % ko_week) in INDEX,
+      {"meta_source": meta_source, "week": ko_week})
+if meta_source == "genrank-api-v2":
+    check("source.api_v2_banner", "GenRank API v2" in INDEX and "genrank-api-v2" in INDEX
+          and ("API 호출 %s회" % SNAP["meta"].get("api_calls", "")) in INDEX,
+          SNAP["meta"].get("api_calls"))
+else:
+    check("source.public_web_banner", "genrank-public-web" in INDEX and "오프라인 스냅샷" in INDEX)
 
 # ------------------------------------------------------------------ 6. 모바일 스티키 바
 sticky_html = INDEX[INDEX.find('id="mobile-sticky"') - 60: INDEX.find('id="mobile-sticky"') + 500] if 'id="mobile-sticky"' in INDEX else ""
