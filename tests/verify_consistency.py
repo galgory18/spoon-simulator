@@ -138,7 +138,7 @@ faq_pairs = [
     (html.unescape(q), html.unescape(a))
     for q, a in re.findall(r'<details class="faq"><summary>(.*?)</summary><p>(.*?)</p></details>', INDEX)
 ]
-check("faq.count_8", len(faq_pairs) == 8, len(faq_pairs))
+check("faq.count_10", len(faq_pairs) == 10, len(faq_pairs))
 
 ld_raw = re.search(r'<script type="application/ld\+json">(.*?)</script>', INDEX, re.S).group(1)
 ld = json.loads(ld_raw)
@@ -267,6 +267,84 @@ check("spoon.bronze_down_direction", "602.3만 원 뒤지지만" in plain(SPOON_
 check("spoon.silver_down_direction", "2억 9,062만 원 앞서지만" in plain(SPOON_HTML["silver"]))
 check("category.financial_rates", "하락 15.0% / 보합 5.5% / 상승 −4.0%" in plain(CAT_HTML["services-financial"]))
 check("category.loans_spread", "기준금리 + 1.45%p" in plain(CAT_HTML["services-financial-loans"]))
+
+# ------------------------------------------------------------------ 11. 거래 가능 여부 · 대체 매핑 (PR #1 보완)
+tm = P.get("stock_tradeability") or {}
+tm_items = {it["brand"]: it for it in (tm.get("items") or [])}
+check("trade.params_items", all(b in tm_items for b in ("KB국민은행", "컴포즈커피", "미래에셋증권")), sorted(tm_items))
+kb, cp, me = tm_items.get("KB국민은행", {}), tm_items.get("컴포즈커피", {}), tm_items.get("미래에셋증권", {})
+check("trade.kb_unlisted_proxy", kb.get("tradeable") is False and kb.get("listed") is False and "105560" in (kb.get("proxy_tickers") or []) and "KB금융" in kb.get("proxy_ko", ""), kb.get("rule_ko"))
+check("trade.compose_unlisted_proxy", cp.get("tradeable") is False and cp.get("listed") is False and "ETF" in cp.get("proxy_ko", ""), cp.get("rule_ko"))
+check("trade.mirae_listed_direct", me.get("tradeable") is True and me.get("listed") is True and "006800" in (me.get("proxy_tickers") or []), me.get("rule_ko"))
+check("trade.disclaimer_in_params", "교육용 대체 매핑 규칙" in (tm.get("disclaimer_ko") or "") and "매수 추천 아님" in (tm.get("disclaimer_ko") or ""))
+
+# 결과 화면의 'AI 1위 실제 편입 자산' 표
+m_tm = re.search(r'<div class="trade-map" id="trade-map">(.*?)</div>\s*</div>', INDEX, re.S)
+tm_html = m_tm.group(1) if m_tm else ""
+tm_plain = plain(tm_html)
+check("trade.result_table_exists", bool(tm_html) and "AI 1위 실제 편입 자산" in tm_plain and tm_html.count("<tr>") == 4,
+      {"found": bool(tm_html), "rows": tm_html.count("<tr>")})
+check("trade.result_table_values",
+      all(x in tm_plain for x in ("KB국민은행", "비상장 자회사 — 직접 매수 불가", "KB금융(105560)", "국내 금융 ETF",
+                                  "컴포즈커피", "비상장 — 직접 매수 불가", "국내 소비재/외식 ETF",
+                                  "미래에셋증권", "상장 — 직접 매수 가능", "006800")),
+      "trade-map table values")
+check("trade.result_table_disclaimer", "교육용 대체 매핑 규칙 — 매수 추천 아님" in tm_plain and tm_plain.count("교육용 대체 매핑 규칙 — 매수 추천 아님") >= 2)
+check("trade.method_block", 'id="trade-map-method"' in INDEX and "②-b AI 1위 주식 버킷" in INDEX)
+check("trade.assumption_row", "AI 1위 주식 버킷 실제 편입 (대체 매핑)" in INDEX and "KB금융(105560)" in plain(INDEX[INDEX.find('id="assumptions"'):INDEX.find('id="trade-map"')]))
+check("trade.targets_badges", "거래 가능 여부:" in INDEX and INDEX.count("trade-no") >= 6 and INDEX.count("trade-yes") >= 2)
+
+# 카테고리 설명에 실제 매수 가능/불가 표기 (services-financial / places-cafes / services-financial-investing)
+CAT_ALL = {k: open(os.path.join(ROOT, "category", k, "index.html"), encoding="utf-8").read() for k in ("services-financial", "places-cafes", "services-financial-investing")}
+cat_ok = {
+    "services-financial": ("KB국민은행" in CAT_ALL["services-financial"] and "직접 매수 불가" in CAT_ALL["services-financial"] and "KB금융(105560)" in CAT_ALL["services-financial"]),
+    "places-cafes": ("컴포즈커피" in CAT_ALL["places-cafes"] and "직접 매수 불가" in CAT_ALL["places-cafes"] and "국내 소비재/외식 ETF" in CAT_ALL["places-cafes"]),
+    "services-financial-investing": ("미래에셋증권" in CAT_ALL["services-financial-investing"] and "직접 매수 가능" in CAT_ALL["services-financial-investing"] and "006800" in CAT_ALL["services-financial-investing"]),
+}
+check("trade.category_pages_tradeability", all(cat_ok.values()) and all('id="trade-callout"' in h for h in CAT_ALL.values()), cat_ok)
+
+# KB국민은행·컴포즈커피가 직접 매수 가능하다고 적힌 문구 0건 (홈·카테고리·README·data.js)
+ban_sources = {"index": INDEX, "readme": README, "data.js": DATAJS}
+ban_sources.update({"category/" + k: h for k, h in CAT_ALL.items()})
+ban_re = re.compile(r"(KB국민은행|컴포즈커피)[^<>\n]{0,30}직접 매수 가능")
+ban_hits = [(name, m.group(0)) for name, txt in ban_sources.items() for m in ban_re.finditer(txt)]
+check("trade.no_direct_buy_claim", not ban_hits, ban_hits[:5])
+check("trade.unlisted_phrase_present", "직접 매수 불가" in INDEX and "직접 매수 불가" in README)
+
+# FAQ에 거래 가능 여부·대체 매핑 문답 포함
+faq_q = " ".join(q for q, _ in faq_pairs)
+faq_a = " ".join(a for _, a in faq_pairs)
+check("trade.faq_and_readme",
+      "KB국민은행·컴포즈커피 주식을 그대로 살 수 있나요?" in faq_q and "교육용 대체 매핑 규칙" in faq_a
+      and "주식 버킷 거래 가능 여부" in README and "KB금융(105560)" in README)
+
+# ------------------------------------------------------------------ 12. 비교 방식 토글 · 순수 비중 비교
+check("compare.mode_toggle_in_page",
+      'id="compare-mode-block"' in INDEX and 'data-compare-mode="strategy"' in INDEX and 'data-compare-mode="pure_weight"' in INDEX
+      and "순수 비중 비교" in INDEX and "동일 DSR 20%" in INDEX and 'id="compare-mode-bar"' in INDEX,
+      "compare-mode toggle markup")
+check("compare.mode_client_js",
+      all(s in APPJS for s in ('data-compare-mode', "compareMode", "pure_weight", "compare-mode-name", "tradeMapHtml")),
+      "app.js compare mode hooks")
+cm = (P.get("compare_modes") or {}).get("modes") or {}
+sh = ((cm.get("pure_weight") or {}).get("shared") or {})
+check("compare.pure_params_shared",
+      abs(sh.get("dsr_cap", -1) - 0.2) < 1e-9 and abs(sh.get("stress_add", -1) - 3.0) < 1e-9
+      and abs(sh.get("dividend_yield", -1) - 2.0) < 1e-9 and sh.get("tax_treatment") == "isa", sh)
+p_ai = simulate(P, "bronze", "flat", "ai", compare_mode="pure_weight")
+p_div = simulate(P, "bronze", "flat", "div", compare_mode="pure_weight")
+s_ai = simulate(P, "bronze", "flat", "ai")
+check("compare.pure_model_equal_conditions",
+      p_ai["params"]["dsrCap"] == p_div["params"]["dsrCap"] == sh.get("dsr_cap")
+      and p_ai["params"]["stressAdd"] == p_div["params"]["stressAdd"] == sh.get("stress_add")
+      and p_ai["params"]["dy"] == p_div["params"]["dy"] == sh.get("dividend_yield")
+      and p_ai["params"]["taxIsa"] is True and p_div["params"]["taxIsa"] is True
+      and p_ai["input"]["weights"] != p_div["input"]["weights"]
+      and p_ai["params"]["stressRate"] == p_div["params"]["stressRate"] == 7.7,
+      {"ai_dsr": p_ai["params"]["dsrCap"], "div_dsr": p_div["params"]["dsrCap"], "ai_stress": p_ai["params"]["stressAdd"], "stressRate": p_ai["params"]["stressRate"]})
+check("compare.pure_model_differs_from_strategy", abs(p_ai["netWorth"] - s_ai["netWorth"]) > 1e6 and s_ai["params"]["dsrCap"] == 0.4,
+      {"pure": p_ai["netWorth"], "strategy": s_ai["netWorth"]})
+check("compare.pure_faq", "‘전략 차이 비교’와 ‘순수 비중 비교’는 무엇이 다른가요?" in faq_q and "순수 비중 비교" in README)
 
 # ------------------------------------------------------------------ summary
 failed = [r for r in results if not r["ok"]]

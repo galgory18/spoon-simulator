@@ -6,9 +6,9 @@
   python3 tests/verify_js_py.py
 
 assets/js/model.js 를 Chromium(Playwright)에서 실제로 실행해 scripts/spoon_model.py 와
-30개 조합(기본 18 + 사용자 조건 12)의 모든 주요 출력을 비교한다.
+48개 조합(기본 18 + 사용자 조건 12 + 순수 비중 비교 18)의 모든 주요 출력을 비교한다.
 각 조합: 순자산·총세금·총이자·월 원리금·초기 대출·매수가·취득세·현금고갈/강제매각 연도·
-계급·실질 순자산·배수·CAGR·양도세·스트레스 금리·10년 차 순자산.
+계급·실질 순자산·배수·CAGR·양도세·스트레스 금리·DSR 한도·10년 차 순자산.
 취득세율 구간(5억~10억)도 함께 비교한다.
 """
 import os
@@ -54,19 +54,24 @@ def grid():
         {"spoon": "gold", "scenario": "down", "strategy": "div", "income": 6200000, "living": 3100000,
          "weights": {"house": 55, "stock": 30, "deposit": 15}},
     ]
+    # 순수 비중 비교 모드 (compareMode: pure_weight) — 3 수저 × 3 시나리오 × 2 전략 = 18
+    for sp in carp:
+        for sc in ("down", "flat", "up"):
+            for st in ("ai", "div"):
+                combos.append({"spoon": sp, "scenario": sc, "strategy": st, "compareMode": "pure_weight"})
     return combos
 
 
 COMBOS = grid()
 PRICES = [500000000, 600000000, 650000000, 700000000, 800000000, 900000000, 1000000000]
 FIELDS = ["netWorth", "taxTotal", "interestTotal", "pay0", "loan0", "price0", "acqTax", "realNetWorth",
-          "multiple", "cagr", "stressRate"]
+          "multiple", "cagr", "stressRate", "dsrCap"]
 INT_FIELDS = ["cashZeroYear", "forcedSaleYear", "bankruptYear", "finalClass"]
 
 
 def py_sim(c):
     return simulate(P, c["spoon"], c["scenario"], c["strategy"], income=c.get("income"), living=c.get("living"),
-                    weights=c.get("weights"), tax_on=c.get("taxOn", True))
+                    weights=c.get("weights"), tax_on=c.get("taxOn", True), compare_mode=c.get("compareMode", "strategy"))
 
 
 def main():
@@ -82,7 +87,7 @@ def main():
                 const r = M.simulate(P, c);
                 return { netWorth: r.netWorth, taxTotal: r.taxTotal, interestTotal: r.interestTotal, pay0: r.pay0,
                          loan0: r.loan0, price0: r.price0, acqTax: r.acqTax, realNetWorth: r.realNetWorth,
-                         multiple: r.multiple, cagr: r.cagr, stressRate: r.params.stressRate,
+                         multiple: r.multiple, cagr: r.cagr, stressRate: r.params.stressRate, dsrCap: r.params.dsrCap,
                          cashZeroYear: r.cashZeroYear, forcedSaleYear: r.forcedSaleYear, bankruptYear: r.bankruptYear,
                          finalClass: r.finalClass,
                          saleTax: r.final.saleTax, lastYear: r.yearly[r.yearly.length - 1].networth };
@@ -98,8 +103,9 @@ def main():
     field_count = 0
     for i, (c, js) in enumerate(zip(COMBOS, js_out)):
         py = py_sim(c)
-        py_vals = {f: py[f] for f in FIELDS if f != "stressRate"}
+        py_vals = {f: py[f] for f in FIELDS if f not in ("stressRate", "dsrCap")}
         py_vals["stressRate"] = py["params"]["stressRate"]
+        py_vals["dsrCap"] = py["params"]["dsrCap"]
         py_vals["saleTax"] = py["final"]["saleTax"]
         py_vals["lastYear"] = py["yearly"][-1]["networth"]
         for f in FIELDS + ["saleTax", "lastYear"]:

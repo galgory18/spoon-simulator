@@ -262,14 +262,78 @@ def class_move_html(cur, P):
     return "출발 %s → 2036년 %s %s" % (sc, fc, tag)
 
 
-def compare_line_html(cur, other, other_label):
+def compare_line_html(cur, other, other_label, compare_mode="strategy"):
     gap = cur["netWorth"] - other["netWorth"]
     if gap >= 0:
         b = '<b class="pos">%s 앞섰습니다</b>' % won(abs(gap))
     else:
         b = '<b class="neg">%s 뒤졌습니다</b>' % won(abs(gap))
+    if compare_mode == "pure_weight":
+        return '입력 조건과 DSR·세금·배당까지 같게 두고 비중만 <b>%s</b>으로 바꾸면 %s — %s' % (
+            esc(other_label), esc(won(other["netWorth"])), b)
     return '입력 조건은 같고 전략 가정만 <b>%s</b>으로 바꾸면 %s — %s' % (
         esc(other_label), esc(won(other["netWorth"])), b)
+
+
+def trade_map_items(P):
+    return (P.get("stock_tradeability") or {}).get("items") or []
+
+
+def trade_item_by_brand(P, brand):
+    for it in trade_map_items(P):
+        if it.get("brand") == brand:
+            return it
+    return None
+
+
+def trade_item_by_category(P, key):
+    for it in trade_map_items(P):
+        if it.get("category") == key:
+            return it
+    return None
+
+
+def trade_map_html(P, anchor_id="trade-map", heading=None):
+    """AI 1위 실제 편입 자산 — 거래 가능 여부 + 교육용 대체 매핑 규칙 표."""
+    tm = P.get("stock_tradeability") or {}
+    disc = tm.get("disclaimer_ko", "교육용 대체 매핑 규칙 — 매수 추천 아님")
+    rows = []
+    for it in tm.get("items") or []:
+        cls = "trade-yes" if it.get("tradeable") else "trade-no"
+        rows.append(
+            '<tr><td><b>%s</b><br><span style="color:var(--muted)">%s · %s</span></td>'
+            '<td><b>%s</b><br><span style="color:var(--muted)">%s</span></td>'
+            '<td><span class="%s">%s</span></td>'
+            '<td>%s</td></tr>' % (
+                esc(it["used_ko"]), esc(it["category_name_ko"]), esc(it["category"]),
+                esc(it["brand"]), esc(it.get("reason_ko", "")),
+                cls, esc(it["status_ko"]), esc(it["rule_ko"])))
+    return (
+        '<div class="trade-map" id="%s">'
+        '<div class="subhead"><h3>%s</h3><span class="aside">%s</span></div>'
+        '<table class="data trade-table"><thead><tr><th>구분 · 사용처</th><th>GenRank 1위 브랜드</th><th>거래 가능 여부</th><th>매수 대체 규칙 (실제 편입 가정)</th></tr></thead>'
+        '<tbody>%s</tbody></table>'
+        '<p class="cond-note">%s <b>%s</b></p></div>' % (
+            esc(anchor_id), esc(heading or tm.get("title_ko", "AI 1위 실제 편입 자산")), esc(disc),
+            "".join(rows), esc(tm.get("note_ko", "")), esc(disc)))
+
+
+def pure_shared(P):
+    return (((P.get("compare_modes") or {}).get("modes") or {}).get("pure_weight") or {}).get("shared") or {}
+
+
+def pure_shared_ko(P):
+    sh = pure_shared(P)
+    return "공통 DSR %d%% · 스트레스 DSR +%.2f%%p · 배당 %.1f%% · 과세 ISA" % (
+        int(round(sh.get("dsr_cap", 0) * 100)), sh.get("stress_add", 0), sh.get("dividend_yield", 0))
+
+
+def compare_mode_desc(P, compare_mode):
+    cm = ((P.get("compare_modes") or {}).get("modes") or {}).get(compare_mode or "strategy") or {}
+    desc = cm.get("desc_ko", "")
+    if compare_mode == "pure_weight":
+        desc = "%s (%s)" % (desc, pure_shared_ko(P))
+    return desc
 
 
 def ledger_cells_html(cur, P):
@@ -312,12 +376,17 @@ def breakdown_html(cur, other, other_label):
     return "".join(out)
 
 
-def compare_conditions_html(cur, other, other_label, P):
+def compare_conditions_html(cur, other, other_label, P, compare_mode="strategy"):
     """무엇이 같은 입력이고 무엇이 전략 가정으로 달라지는지 분리한 표."""
     ci, oi = cur["input"], other["input"]
     cst, ost = P["strategies"][ci["strategy"]], P["strategies"][oi["strategy"]]
     csp = P["spoons"][ci["spoon"]]
     sc = P["scenarios"][ci["scenario"]]
+    sh = pure_shared(P)
+    pure = compare_mode == "pure_weight"
+    cmode = (((P.get("compare_modes") or {}).get("modes") or {}).get(compare_mode) or {})
+    mname = cmode.get("name_ko", "전략 차이 비교")
+    mdesc = compare_mode_desc(P, compare_mode)
 
     def wts(inp):
         w = inp["weights"]
@@ -327,8 +396,8 @@ def compare_conditions_html(cur, other, other_label, P):
         r = st["returns"][ci["scenario"]]
         return "%.1f%% / %.1f%%" % (r["house"], r["stock"])
 
-    def stress(st):
-        return "+%.2f%%p (%s)" % (st["stress_add"], st.get("stress_label", "가정"))
+    def stress(add, label):
+        return "+%.2f%%p (%s)" % (add, label or "가정")
 
     same_rows = [
         ("출발 수저 · 초기 자산", "%s · %s" % (CLASS_NAMES[ci["spoon"]], won(csp["initial"]))),
@@ -337,53 +406,79 @@ def compare_conditions_html(cur, other, other_label, P):
         ("기준금리 시나리오", "%s %.2f%%" % (sc["name"], sc["base_rate"])),
         ("세금 옵션", "반영" if ci["taxOn"] else "반영 안 함(세금 0)"),
     ]
-    diff_rows = [
-        ("투자 비중 (부동산 / 주식 / 예금)", wts(ci) + "%", wts(oi) + "%"),
-        ("DSR 한도", "%d%%" % int(round(cst["dsr_cap"] * 100)), "%d%%" % int(round(ost["dsr_cap"] * 100))),
-        ("스트레스 DSR 가산", stress(cst), stress(ost)),
-        ("연 수익률 가정 (부동산 / 주식)", ret(cst), ret(ost)),
-        ("배당수익률", "%.1f%%" % cst["dividend_yield"], "%.1f%%" % ost["dividend_yield"]),
-        ("금융소득 과세", cst.get("tax_regime", "—"), ost.get("tax_regime", "—")),
-    ]
+    if pure:
+        same_rows += [
+            ("DSR 한도 (공통)", "%d%%" % int(round(sh.get("dsr_cap", 0) * 100))),
+            ("스트레스 DSR 가산 (공통)", stress(sh.get("stress_add", 0), sh.get("stress_label_ko", "공통"))),
+            ("배당수익률 (공통)", "%.1f%%" % sh.get("dividend_yield", 0)),
+            ("금융소득 과세 (공통)", sh.get("tax_regime_ko", "—")),
+        ]
+        diff_rows = [
+            ("투자 비중 (부동산 / 주식 / 예금)", wts(ci) + "%", wts(oi) + "%"),
+            ("연 수익률 가정 (부동산 / 주식 — 대상 자산)", ret(cst), ret(ost)),
+        ]
+    else:
+        diff_rows = [
+            ("투자 비중 (부동산 / 주식 / 예금)", wts(ci) + "%", wts(oi) + "%"),
+            ("DSR 한도", "%d%%" % int(round(cst["dsr_cap"] * 100)), "%d%%" % int(round(ost["dsr_cap"] * 100))),
+            ("스트레스 DSR 가산", stress(cst["stress_add"], cst.get("stress_label")), stress(ost["stress_add"], ost.get("stress_label"))),
+            ("연 수익률 가정 (부동산 / 주식)", ret(cst), ret(ost)),
+            ("배당수익률", "%.1f%%" % cst["dividend_yield"], "%.1f%%" % ost["dividend_yield"]),
+            ("금융소득 과세", cst.get("tax_regime", "—"), ost.get("tax_regime", "—")),
+        ]
+    aside = "입력 5가지 + DSR·과세·배당까지 동일 · 비중만 비교" if pure else "입력 5가지는 동일 · 전략 가정만 교체"
+    note = ('<p class="cond-note">비교는 <b>수저·초기 자산·월 소득·월 생활비·기준금리 시나리오·세금 옵션</b>에 더해 '
+            '<b>DSR %d%%·스트레스 DSR +%.2f%%p·배당 %.1f%%·금융소득 과세(ISA)</b>까지 두 전략에 똑같이 두고, '
+            '<b>투자 비중과 대상 자산(AI 1위 편입 vs 분산 바스켓)의 수익률 가정</b>만 바꿔 추정한 것입니다. 두 열의 차이는 비중과 편입 자산에서만 나옵니다.</p>' % (
+                int(round(sh.get("dsr_cap", 0) * 100)), sh.get("stress_add", 0), sh.get("dividend_yield", 0))) if pure else (
+        '<p class="cond-note">비교는 <b>수저·초기 자산·월 소득·월 생활비·기준금리 시나리오·세금 옵션</b>을 똑같이 두고, '
+        '<b>전략 가정(투자 비중·DSR 한도·스트레스 DSR·수익률·배당·과세)</b>만 바꿔 추정한 것입니다. 두 열의 차이는 전략 가정에서만 나옵니다.</p>')
     out = ['<div class="compare-conds" id="compare-conds">',
-           '<div class="subhead"><h3>비교 조건 — 무엇이 같고 무엇이 다른가</h3><span class="aside">입력 5가지는 동일 · 전략 가정만 교체</span></div>',
+           '<div class="compare-mode-bar" id="compare-mode-bar"><b>비교 방식</b> <span class="mode-pill" id="compare-mode-name">%s</span> <span class="mode-desc" id="compare-mode-inline">%s</span></div>' % (esc(mname), esc(mdesc)),
+           '<div class="subhead"><h3>비교 조건 — 무엇이 같고 무엇이 다른가</h3><span class="aside">%s</span></div>' % esc(aside),
            '<table class="data cond-table"><thead><tr><th>변수</th><th class="r">이번 선택: %s</th><th class="r">비교: %s</th><th class="r">구분</th></tr></thead><tbody>' % (esc(cst["name"]), esc(other_label))]
     for k, v in same_rows:
         out.append('<tr><td>%s</td><td class="r" colspan="2">%s</td><td class="r"><span class="cond-same">동일</span></td></tr>' % (esc(k), esc(v)))
     for k, a, b in diff_rows:
         out.append('<tr><td>%s</td><td class="r">%s</td><td class="r">%s</td><td class="r"><span class="cond-diff">다름</span></td></tr>' % (esc(k), esc(a), esc(b)))
     out.append('</tbody></table>')
-    out.append('<p class="cond-note">비교는 <b>수저·초기 자산·월 소득·월 생활비·기준금리 시나리오·세금 옵션</b>을 똑같이 두고, '
-               '<b>전략 가정(투자 비중·DSR 한도·스트레스 DSR·수익률·배당·과세)</b>만 바꿔 추정한 것입니다. 두 열의 차이는 전략 가정에서만 나옵니다.</p></div>')
+    out.append(note + '</div>')
     return "".join(out)
 
 
-def assumption_strip_html(cur, P):
+def assumption_strip_html(cur, P, compare_mode="strategy"):
     """결과 큰 숫자 바로 아래에 붙는 한 줄 가정 요약."""
     pr = cur["params"]
+    suffix = ""
+    if compare_mode == "pure_weight":
+        suffix = " · 비교 방식: 순수 비중 비교(%s)" % pure_shared_ko(P)
     return ('<div class="assumption-strip" id="assumption-strip"><b>이 결과에 적용한 가정</b>'
-            ' 부동산 %s%% · 주식 %s%% · 예금 %s%% · 주담대 %s%% · 배당 %s%% · 물가 %s%% · 강제매각 시가 %s%% · DSR %d%%'
+            ' 부동산 %s%% · 주식 %s%% · 예금 %s%% · 주담대 %s%% · 배당 %s%% · 물가 %s%% · 강제매각 시가 %s%% · DSR %d%%%s'
             % (r2(pr["rH"]), r2(pr["rS"]), r2(pr["rD"]), r2(pr["rM"]), r2(pr["dy"]),
-               r2(P["inflation"]), "%.0f" % (P["forced_sale_haircut"] * 100), int(round(pr["dsrCap"] * 100))))
+               r2(P["inflation"]), "%.0f" % (P["forced_sale_haircut"] * 100), int(round(pr["dsrCap"] * 100)), suffix))
 
 
-def assumptions_html(cur, P):
+def assumptions_html(cur, P, compare_mode="strategy"):
     """결과 화면 안의 '이 결과에 쓰인 가정' 표 — 단일 출처(model_params)의 수치를 그대로 표시."""
     pr = cur["params"]
     st = P["strategies"][cur["input"]["strategy"]]
+    cmode = (((P.get("compare_modes") or {}).get("modes") or {}).get(compare_mode) or {})
+    trade_line = (P.get("assumptions") or {}).get("stock_trade_map_ko") or ""
     rows = [
         ("부동산 연 수익률 (임대 포함)", "%s%%" % r2(pr["rH"])),
         ("주식 연 수익률 (배당 포함)", "%s%%" % r2(pr["rS"])),
         ("배당수익률", "%s%%" % r2(pr["dy"])),
         ("예금금리 (= 기준금리 %s%%p)" % spread_sign(P["rates"]["deposit_spread"]), "%s%%" % r2(pr["rD"])),
         ("주담대 금리 (= 기준금리 %s%%p)" % spread_sign(P["rates"]["mortgage_spread"]), "%s%%" % r2(pr["rM"])),
-        ("스트레스 DSR 적용 금리", "%s%% (= 주담대 %s%% + 가산 %s%%p (%s))" % (r2(pr["stressRate"]), r2(pr["r0"]), r2(st["stress_add"]), st.get("stress_label", "가정"))),
+        ("스트레스 DSR 적용 금리", "%s%% (= 주담대 %s%% + 가산 %s%%p (%s))" % (r2(pr["stressRate"]), r2(pr["r0"]), r2(pr.get("stressAdd", st["stress_add"])), pr.get("stressLabel") or st.get("stress_label", "가정"))),
         ("물가상승률 (2036 계급 경계에 적용)", "%s%%" % r2(P["inflation"])),
         ("강제 매각 할인", "시가의 %.0f%% (%.0f%% 할인)" % (P["forced_sale_haircut"] * 100, 100 - P["forced_sale_haircut"] * 100)),
         ("비상금", "생활비 × %d개월" % P["emergency_months"]),
         ("주식 버킷 최소 단위", "소수점 ETF 가정 — 최소 매수 단위 없음(1원 단위 배분)"),
+        ("AI 1위 주식 버킷 실제 편입 (대체 매핑)", trade_line or "—"),
         ("투자 비중", "부동산 %d%% · 주식 %d%% · 예금 %d%%" % (int(round(cur["input"]["weights"]["house"])), int(round(cur["input"]["weights"]["stock"])), int(round(cur["input"]["weights"]["deposit"])))),
-        ("금융소득 과세", st.get("tax_regime", "—")),
+        ("금융소득 과세", pr.get("taxRegime") or st.get("tax_regime", "—")),
+        ("비교 방식", "%s — %s" % (cmode.get("name_ko", "전략 차이 비교"), compare_mode_desc(P, compare_mode))),
     ]
     out = ['<div class="assumptions-block" id="assumptions">',
            '<div class="subhead"><h3>이 결과에 쓰인 가정</h3><span class="aside">data/model_params.json 단일 출처 · 설명용 가정</span></div>',
@@ -396,9 +491,11 @@ def assumptions_html(cur, P):
     return "".join(out)
 
 
-def reasons_list(cur, other, other_label, P, spoon, scenario, income, living, weights, tax_on, cur_strategy):
+def reasons_list(cur, other, other_label, P, spoon, scenario, income, living, weights, tax_on, cur_strategy, compare_mode="strategy"):
     """숫자로 읽는 이유 — 현재 입력에서 계산된 문장."""
     st = P["strategies"][cur_strategy]
+    pure = compare_mode == "pure_weight"
+    eff_cap = int(round(cur["params"].get("dsrCap", st["dsr_cap"]) * 100))
     if income is None:
         income = P["spoons"][spoon]["income"]
     if living is None:
@@ -407,10 +504,11 @@ def reasons_list(cur, other, other_label, P, spoon, scenario, income, living, we
     # 같은 조건에서 반대 전략(시나리오 'up' 등) 계산
     other_strategy = "div" if cur_strategy == "ai" else "ai"
     othersim = "div" if cur_strategy == "ai" else "ai"
+    same_gap_words = "입력 조건과 DSR·세금·배당까지 같게 두고 비중만" if pure else "입력 조건은 같고 전략 가정만"
 
     if cur_strategy == "ai":
         out.append("AI 1위만 고르면 <b>DSR %d%% 한도</b>까지 대출을 받습니다: 대출 %s · 주택 매수가 %s (자기자본 %s + 대출). 월 원리금은 %s으로 소득의 <b>%s%%</b>." % (
-            int(st["dsr_cap"] * 100), won(cur["loan0"]), won(cur["price0"]), won(cur["down0"]), won(cur["pay0"]), pct(cur["payRatio0"])))
+            eff_cap, won(cur["loan0"]), won(cur["price0"]), won(cur["down0"]), won(cur["pay0"]), pct(cur["payRatio0"])))
         if cur["cashZeroYear"]:
             out.append("생활비 %s을 더하면 매달 <b>%.1f만 원 적자</b> — 3개월치 비상금이 <b>%d년 차에 바닥납니다(현금고갈)</b>." % (
                 won(living), (living + cur["pay0"] - income) / 1e4, cur["cashZeroYear"]))
@@ -419,25 +517,30 @@ def reasons_list(cur, other, other_label, P, spoon, scenario, income, living, we
         if cur["forcedSaleYear"]:
             out.append("%d년 차에는 유동자산이 모두 바닥나 <b>주택이 시가의 %.0f%%로 강제 매각</b>됩니다. 대출을 상환하고 남은 돈은 예금으로 들어갑니다." % (cur["forcedSaleYear"], P["forced_sale_haircut"] * 100))
         gap = cur["netWorth"] - other["netWorth"]
-        out.append("10년 뒤 순자산은 %s — 입력 조건은 같고 전략 가정만 %s으로 바꾸면 %s (%s%s)." % (
-            won(cur["netWorth"]), esc(other_label), won(other["netWorth"]),
+        out.append("10년 뒤 순자산은 %s — %s %s으로 바꾸면 %s (%s%s)." % (
+            won(cur["netWorth"]), same_gap_words, esc(other_label), won(other["netWorth"]),
             "+" if gap >= 0 else "−", won(abs(gap))))
     else:
         out.append("공식 계산 분산은 <b>DSR %d%% 자율 한도</b>로 대출을 조입니다: 대출 %s · 주택 %s · 월 원리금 %s(소득의 %s%%)." % (
-            int(st["dsr_cap"] * 100), won(cur["loan0"]), won(cur["price0"]), won(cur["pay0"]), pct(cur["payRatio0"])))
-        out.append("비상금 %d개월치(%s)를 떼고 <b>부동산 %d%% · 주식 %d%% · 예금 %d%%</b>로 3분산, ISA로 금융소득 %s만 원까지 비과세(초과 %s%%)로 둡니다." % (
-            P["emergency_months"], won(P["emergency_months"] * living), round(weights[0]), round(weights[1]), round(weights[2]),
-            format(int(round(P["tax"]["isa_exempt"] / 10000)), ","), pct(P["tax"]["isa_rate"] * 100)))
+            eff_cap, won(cur["loan0"]), won(cur["price0"]), won(cur["pay0"]), pct(cur["payRatio0"])))
+        if pure:
+            out.append("비상금 %d개월치(%s)를 떼고 <b>부동산 %d%% · 주식 %d%% · 예금 %d%%</b>로 3분산. 순수 비중 비교에서는 과세도 두 전략에 같은 ISA 규칙(금융소득 %s만 원까지 비과세, 초과 %s%%)을 적용합니다." % (
+                P["emergency_months"], won(P["emergency_months"] * living), round(weights[0]), round(weights[1]), round(weights[2]),
+                format(int(round(P["tax"]["isa_exempt"] / 10000)), ","), pct(P["tax"]["isa_rate"] * 100)))
+        else:
+            out.append("비상금 %d개월치(%s)를 떼고 <b>부동산 %d%% · 주식 %d%% · 예금 %d%%</b>로 3분산, ISA로 금융소득 %s만 원까지 비과세(초과 %s%%)로 둡니다." % (
+                P["emergency_months"], won(P["emergency_months"] * living), round(weights[0]), round(weights[1]), round(weights[2]),
+                format(int(round(P["tax"]["isa_exempt"] / 10000)), ","), pct(P["tax"]["isa_rate"] * 100)))
         gap = cur["netWorth"] - other["netWorth"]
-        out.append("10년 뒤 순자산은 %s — 입력 조건은 같고 전략 가정만 %s으로 바꾸면 %s (%s%s)." % (
-            won(cur["netWorth"]), esc(other_label), won(other["netWorth"]),
+        out.append("10년 뒤 순자산은 %s — %s %s으로 바꾸면 %s (%s%s)." % (
+            won(cur["netWorth"]), same_gap_words, esc(other_label), won(other["netWorth"]),
             "+" if gap >= 0 else "−", won(abs(gap))))
 
     # 금리 민감도 — 입력 조건은 그대로 두고 기준금리 시나리오만 '상승'으로 바꾼 것
     up_base = P["scenarios"]["up"]["base_rate"]
     up_mort = up_base + P["rates"]["mortgage_spread"]
     cur_base = P["scenarios"][scenario]["base_rate"]
-    up = simulate(P, spoon, "up", cur_strategy, income, living, weights, tax_on)
+    up = simulate(P, spoon, "up", cur_strategy, income, living, weights, tax_on, compare_mode)
     if scenario == "up":
         out.append("금리 상승(%.2f%% · 주담대 %.2f%%) 시나리오에서는 월 원리금이 %s(소득의 %s%%)까지 오르고, 10년 뒤 순자산은 %s입니다." % (
             up_base, up_mort, won(cur["pay0"]), pct(cur["payRatio0"]), won(cur["netWorth"])))
@@ -448,9 +551,10 @@ def reasons_list(cur, other, other_label, P, spoon, scenario, income, living, we
     return "".join("<li>%s</li>" % s for s in out)
 
 
-def result_block(cur, other, other_label, P, spoon, scenario, income, living, weights, tax_on, cur_strategy, header_cond):
+def result_block(cur, other, other_label, P, spoon, scenario, income, living, weights, tax_on, cur_strategy, header_cond, compare_mode="strategy"):
     cur_col_cls = "brick" if cur_strategy == "ai" else "green"
     cur_label = "AI 1위만" if cur_strategy == "ai" else "공식 계산 분산"
+    aside = "입력 조건 + DSR·세금·배당 동일 · 비중만 변경" if compare_mode == "pure_weight" else "입력 조건 동일 · 전략 가정만 변경"
     return """
 <div class="result-head">
   <div class="overline">10년 뒤(2036년) 순자산 · <b>%s</b></div>
@@ -467,25 +571,28 @@ def result_block(cur, other, other_label, P, spoon, scenario, income, living, we
   %s
 </div>
 <div class="ledger-grid">%s</div>
-<div class="subhead"><h3>2036년 결산표</h3><span class="aside">입력 조건 동일 · 전략 가정만 변경</span></div>
+<div class="subhead"><h3>2036년 결산표</h3><span class="aside">%s</span></div>
 %s
 %s
 <div class="subhead"><h3>숫자로 읽는 이유</h3><span class="aside">입력값에서 바로 계산</span></div>
 <ol class="reasons" id="reasons">%s</ol>
 %s
+%s
 """ % (
         esc(header_cond),
         esc(_won_parts(cur["netWorth"])[0]), esc(_won_parts(cur["netWorth"])[1]),
         class_move_html(cur, P),
-        compare_line_html(cur, other, other_label),
-        assumption_strip_html(cur, P),
+        compare_line_html(cur, other, other_label, compare_mode),
+        assumption_strip_html(cur, P, compare_mode),
         cur_col_cls, esc(cur_label), esc(other_label),
         svg_chart(cur, other, cur_strategy),
         ledger_cells_html(cur, P),
+        esc(aside),
         breakdown_html(cur, other, other_label),
-        compare_conditions_html(cur, other, other_label, P),
-        reasons_list(cur, other, other_label, P, spoon, scenario, income, living, weights, tax_on, cur_strategy),
-        assumptions_html(cur, P),
+        compare_conditions_html(cur, other, other_label, P, compare_mode),
+        reasons_list(cur, other, other_label, P, spoon, scenario, income, living, weights, tax_on, cur_strategy, compare_mode),
+        assumptions_html(cur, P, compare_mode),
+        trade_map_html(P),
     )
 
 
@@ -549,7 +656,7 @@ def faq_pairs(S, P):
                "같은 조건: 출발 수저와 초기 자산, 월 소득, 월 생활비, 기준금리 시나리오(하락 %.2f%%·보합 %.2f%%·상승 %.2f%%), 세금 옵션. "
                "전략 가정으로 달라지는 것: 투자 비중(AI %d/%d/%d%% vs 분산 %d/%d/%d%%), DSR 한도(%d%% vs %d%%), 스트레스 DSR 가산(%.2f%%p %s vs %.2f%%p %s), "
                "연 수익률 가정(부동산·주식, 하락/보합/상승: AI %s%% vs 분산 %s%%), 배당수익률(%.1f%% vs %.1f%%), 금융소득 과세(%s vs %s). "
-               "결과 화면의 ‘비교 조건’ 표에서 두 열을 나란히 확인할 수 있습니다." % (
+               "결과 화면의 ‘비교 조건’ 표에서 두 열을 나란히 확인할 수 있고, ‘비교 방식’에서 ‘순수 비중 비교’를 고르면 DSR·세금·배당까지 똑같이 둔 비교로 바꿀 수 있습니다." % (
                    b_down, b_flat, b_up,
                    ai["weights"]["house"], ai["weights"]["stock"], ai["weights"]["deposit"], dv["weights"]["house"], dv["weights"]["stock"], dv["weights"]["deposit"],
                    ai_cap, div_cap, ai["stress_add"], ai["stress_label"], dv["stress_add"], dv["stress_label"],
@@ -563,6 +670,26 @@ def faq_pairs(S, P):
                "모든 수치는 data/model_params.json 한 곳에 있고, 바꾸면 다시 빌드할 때 모든 페이지가 함께 바뀝니다." % (
                    ai["returns"]["flat"]["house"], dv["returns"]["flat"]["house"], ai["returns"]["flat"]["stock"], dv["returns"]["flat"]["stock"],
                    P["inflation"], P["forced_sale_haircut"] * 100, 100 - P["forced_sale_haircut"] * 100)))
+    tm = P.get("stock_tradeability") or {}
+    by_brand = {it["brand"]: it for it in (tm.get("items") or [])}
+    kb = by_brand.get("KB국민은행") or {}
+    cp = by_brand.get("컴포즈커피") or {}
+    me = by_brand.get("미래에셋증권") or {}
+    tp = tm.get("disclaimer_ko", "교육용 대체 매핑 규칙 — 매수 추천 아님")
+    qa.append(("KB국민은행·컴포즈커피 주식을 그대로 살 수 있나요?",
+               "아닙니다. GenRank 1위 ‘브랜드 이름’은 그대로 상장 주식으로 살 수 없는 경우가 있습니다. ‘AI 1위만’ 전략의 주식 버킷은 기업·주식 1위 %s(금융 서비스) %d%%와 핫플·주식 1위 %s(카페 및 베이커리) %d%%로 나뉘는데, 둘 다 상장 주식이 없어 직접 매수할 수 없습니다. "
+               "그래서 이 시뮬레이터는 교육용 대체 매핑 규칙으로 %s → %s, %s → %s로 편입했다고 가정합니다. 반대로 %s은 상장사(%s)라 직접 매수할 수 있습니다. "
+               "이 표는 결과 화면의 ‘AI 1위 실제 편입 자산’·가정 표·방법론 ②-b에 그대로 적혀 있으며, %s." % (
+                   kb.get("brand", "KB국민은행"), int(kb.get("bucket_share_pct") or 70), cp.get("brand", "컴포즈커피"), int(cp.get("bucket_share_pct") or 30),
+                   kb.get("brand", "KB국민은행"), kb.get("proxy_ko", "KB금융(105560) 또는 국내 금융 ETF"),
+                   cp.get("brand", "컴포즈커피"), cp.get("proxy_ko", "국내 소비재/외식 ETF"),
+                   me.get("brand", "미래에셋증권"), (me.get("proxy_tickers") or ["006800"])[0], tp)))
+    shared = (((P.get("compare_modes") or {}).get("modes") or {}).get("pure_weight") or {}).get("shared") or {}
+    qa.append(("‘전략 차이 비교’와 ‘순수 비중 비교’는 무엇이 다른가요?",
+               "결과 화면의 ‘비교 방식’에서 고릅니다. 기본값 ‘전략 차이 비교’는 수저·초기 자산·월 소득·월 생활비·기준금리 시나리오·세금 옵션을 똑같이 두고 전략 가정(투자 비중·DSR 한도·스트레스 DSR·수익률·배당·과세)을 함께 비교합니다. "
+               "‘순수 비중 비교’는 DSR 한도 %d%%·스트레스 DSR +%.2f%%p·배당수익률 %.1f%%·금융소득 과세(ISA)까지 두 전략에 똑같이 적용하고, 투자 비중(AI 1위 편입 자산 vs 분산 바스켓)과 대상 자산의 수익률 가정만 바꿔 비교합니다. "
+               "비교 조건 표와 비교 문장이 선택한 방식에 맞게 바뀝니다." % (
+                   int(round(shared.get("dsr_cap", 0) * 100)), shared.get("stress_add", 0), shared.get("dividend_yield", 0))))
     return qa
 
 
@@ -583,29 +710,42 @@ def build_index(S, P, F, site_url):
         return c["rankings"][i]
 
     # AI 1위 자산
-    def trow(kind, cat_key, rank_idx, desc, note):
+    def trow(kind, cat_key, rank_idx, desc, note, trade_line=""):
         c = cats[cat_key]
         r = c["rankings"][rank_idx]
         href = GENRANK + c["href"]
         qhref = GENRANK + c["questions"][0]["href"] if c.get("questions") else href
+        tline = '<div class="meta trade-meta">%s</div>' % trade_line if trade_line else ""
         return """<div class="target-row">
   <div class="kind">%s</div>
   <div class="name">%s<small>%s</small></div>
   <div class="score"><b>%s</b>%s</div>
-  <div class="meta">%s · <a href="%s" target="_blank" rel="noopener">GenRank.com %s 지수 ↗</a> · 측정 주 %s (%s 에디션)</div>
+  <div class="meta">%s · <a href="%s" target="_blank" rel="noopener">GenRank.com %s 지수 ↗</a> · 측정 주 %s (%s 에디션)</div>%s
 </div>""" % (
             esc(kind), esc(r["name"]), esc(desc), ("%.1f" % r["score"]) if r.get("score") is not None else "—",
-            "점", note, esc(href), esc(c["name"]), esc(c.get("week", week)), esc(c.get("edition", edition)))
+            "점", note, esc(href), esc(c["name"]), esc(c.get("week", week)), esc(c.get("edition", edition)), tline)
+
+    def trade_line_for(brand):
+        it = trade_item_by_brand(P, brand)
+        if not it:
+            return "거래 대상: 주식 버킷 아님"
+        cls = "trade-yes" if it.get("tradeable") else "trade-no"
+        return '거래 가능 여부: <span class="%s">%s</span> → 대체 편입 가정: <b>%s</b> · %s' % (
+            cls, esc(it["status_ko"]), esc(it["proxy_ko"]), esc((P.get("stock_tradeability") or {}).get("disclaimer_ko", "교육용 대체 매핑 규칙 — 매수 추천 아님")))
 
     targets_html = []
     targets_html.append(trow("동네 · 부동산", "places-realestate", 0,
-                             "동네 및 주거 지역 1위", "‘%s’ 1위" % cats["places-realestate"]["questions"][0]["text"]))
+                             "동네 및 주거 지역 1위", "‘%s’ 1위" % cats["places-realestate"]["questions"][0]["text"],
+                             "거래 대상: 부동산(아파트) — 주식 매수 대상 아님"))
     targets_html.append(trow("기업 · 주식", "services-financial", 0,
-                             "금융 서비스 1위", "주식 버킷의 70% 가정"))
+                             "금융 서비스 1위", "주식 버킷의 70% 가정",
+                             trade_line_for(cats["services-financial"]["rankings"][0]["name"])))
     targets_html.append(trow("핫플 · 주식", "places-cafes", 0,
-                             "카페 및 베이커리 1위", "주식 버킷의 30% 가정"))
+                             "카페 및 베이커리 1위", "주식 버킷의 30% 가정",
+                             trade_line_for(cats["places-cafes"]["rankings"][0]["name"])))
     targets_html.append(trow("은행 · 예금", "services-financial-banks", 0,
-                             "은행 및 뱅킹 1위", "예금 금리는 은행별 비슷 — 안전성 기준"))
+                             "은행 및 뱅킹 1위", "예금 금리는 은행별 비슷 — 안전성 기준",
+                             "거래 대상: 예금 상품 비교용 은행명 — 주식 매수 대상 아님"))
 
     # 16개 지수 표
     idx_links = []
@@ -741,6 +881,15 @@ def build_index(S, P, F, site_url):
     sale_cap_eok = P["tax"]["sale_tax_cap"] / 1e8
     term_years = P["rates"]["term_months"] // 12
     bronze_sp, silver_sp, gold_sp = P["spoons"]["bronze"], P["spoons"]["silver"], P["spoons"]["gold"]
+    cm_modes = ((P.get("compare_modes") or {}).get("modes") or {})
+    cm_strategy = cm_modes.get("strategy") or {}
+    cm_pure = cm_modes.get("pure_weight") or {}
+    cm_strat_btn = cm_strategy.get("btn_small_ko", "입력 동일 · 전략 비교")
+    cm_pure_btn = cm_pure.get("btn_small_ko", "동일 DSR 20% · 비중만 비교")
+    cm_default_desc = "%s — %s" % (cm_strategy.get("name_ko", "전략 차이 비교"), compare_mode_desc(P, "strategy"))
+    cm_pure_desc = "%s — %s" % (cm_pure.get("name_ko", "순수 비중 비교"), compare_mode_desc(P, "pure_weight"))
+    trade_map_method = trade_map_html(P, "trade-map-method", "②-b AI 1위 주식 버킷 — 거래 가능 여부 · 대체 매핑 규칙")
+    trade_map_note_ko = (P.get("assumptions") or {}).get("stock_trade_map_ko", "")
     sticky_html = (
         '<div class="mobile-sticky" id="mobile-sticky" role="button" tabindex="0" aria-label="10년 뒤 결과 섹션으로 이동">'
         '<div class="ms-main"><span class="ms-k">10년 뒤 순자산</span><span class="ms-v" id="ms-networth">—</span></div>'
@@ -776,14 +925,22 @@ def build_index(S, P, F, site_url):
     <div class="qs-group" style="flex:0 1 380px">
       <div class="overline">전략</div>
       <div class="seg seg-2" role="group" aria-label="전략">
-        <button type="button" class="seg-btn" data-strategy="ai" aria-pressed="true">AI 1위만 <small>DSR {ai_cap}% · 몰빵</small></button>
-        <button type="button" class="seg-btn" data-strategy="div" aria-pressed="false">공식 계산 분산 <small>DSR {div_cap}% · 3분산</small></button>
+        <button type="button" class="seg-btn" data-strategy="ai" aria-pressed="true">AI 1위만 <small id="strat-note-ai">DSR {ai_cap}% · 몰빵</small></button>
+        <button type="button" class="seg-btn" data-strategy="div" aria-pressed="false">공식 계산 분산 <small id="strat-note-div">DSR {div_cap}% · 3분산</small></button>
       </div>
     </div>
   </section>
 
   <section class="sim" id="sim" aria-label="시뮬레이터">
     <form class="controls" id="controls" autocomplete="off" onsubmit="return false">
+      <fieldset class="ctl-block" id="compare-mode-block">
+        <legend class="overline">비교 방식</legend>
+        <div class="seg seg-2" role="group" aria-label="비교 방식">
+          <button type="button" class="seg-btn" data-compare-mode="strategy" aria-pressed="true">전략 차이 비교 <small>{esc(cm_strat_btn)}</small></button>
+          <button type="button" class="seg-btn" data-compare-mode="pure_weight" aria-pressed="false">순수 비중 비교 <small>{esc(cm_pure_btn)}</small></button>
+        </div>
+        <p class="hint compare-mode-desc" id="compare-mode-desc" data-strategy-desc="{esc(cm_default_desc)}" data-pure-desc="{esc(cm_pure_desc)}">{esc(cm_default_desc)}<br>순수 비중 비교: {esc(cm_pure_desc)}</p>
+      </fieldset>
       <fieldset class="ctl-block">
         <legend class="overline">출발 수저</legend>
         <div class="seg" role="group" aria-label="출발 수저">
@@ -846,6 +1003,7 @@ def build_index(S, P, F, site_url):
     <h2>AI가 1위로 추천한 동네·핫플·기업만 그대로 샀다면</h2>
     <p class="lead">GenRank.com은 ChatGPT·네이버 AI 브리핑·Claude·Gemini·구글 AI 개요·네이버 AI탭 등 AI 서비스 6곳에 같은 질문을 매주 묻고, 답변에 브랜드가 <b>얼마나 자주·얼마나 앞에서</b> 언급됐는지 점수로 합칩니다. 아래는 이 시뮬레이터가 ‘AI 1위’ 전략에 쓰는 1위들입니다. 점수·순위·측정 주는 모두 GenRank.com에서 바로 확인할 수 있습니다.</p>
     <div class="targets">{targets_join}</div>
+    <p style="font-size:12.5px;color:var(--muted);margin-top:10px">거래 가능 여부 안내: GenRank 1위는 브랜드·서비스 이름이라 그대로 상장 주식으로 살 수 없는 경우가 있습니다. ‘AI 1위 주식 버킷’은 비상장 브랜드를 직접 매수한 것으로 가정하지 않고, 아래처럼 교육용 대체 매핑 규칙(상장 지주사·대체 ETF)을 적용합니다 — <b>교육용 대체 매핑 규칙, 매수 추천 아님</b>. 자세한 표는 결과 화면 ‘AI 1위 실제 편입 자산’과 방법론 ②-b에 있습니다.</p>
     <p style="font-size:12.5px;color:var(--muted);margin-top:10px">함께 쓰는 1위: 증권사 <b>미래에셋증권</b>(투자 및 증권 1위 · {('%.1f' % cats['services-financial-investing']['rankings'][0]['score'])}점) · 대출 <b>우리은행</b>(대출 서비스 1위 · {('%.1f' % cats['services-financial-loans']['rankings'][0]['score'])}점) · 재무설계 <b>KB국민은행</b>(재무설계 및 자산관리 1위 · {('%.1f' % cats['services-financial-advisors']['rankings'][0]['score'])}점) · 부동산 중개 <b>네이버 부동산</b>(부동산 중개업소 1위 · {('%.1f' % cats['services-realestate-agents']['rankings'][0]['score'])}점). 모두 <a href="{GENRANK}/ko-kr/c/services-financial-investing" target="_blank" rel="noopener">GenRank.com</a> 측정 주 {esc(week)} 기준입니다.</p>
   </section>
 
@@ -877,10 +1035,11 @@ def build_index(S, P, F, site_url):
           <li>지역별 실거래가, 개별 주가, 종합부동산세·다주택 중과, 농어촌특별세는 반영하지 않았습니다.</li>
           <li>수익률은 공시된 과거 통계가 아니라 시나리오별 가정입니다. ‘AI 1위’ 자산은 금리에 민감하게(베타 큼), 분산 바스켓은 둔감하게 움직이도록 잡았습니다.</li>
           <li>세금은 ‘세금 옵션’을 끄면 모두 0이 됩니다. 켜면 취득세·보유세(연 {holding_pct:.2f}%)·금융소득세·{sale_cap_eok:.0f}억 초과 양도세 간이를 뺍니다.</li>
-          <li>주식 버킷은 소수점 ETF(최소 매수 단위 없음)로 가정합니다. 1만 원 미만 잔여금도 1원 단위까지 비중대로 배분·매도하며 정수 주 매수 제약은 두지 않았고, 주식 거래 수수료는 반영하지 않았습니다. 부대비용은 주택 취득 시 {broker_pct:.1f}%만 반영합니다.</li>
+          <li>주식 버킷은 소수점 ETF(최소 매수 단위 없음)로 가정합니다. 1만 원 미만 잔여금도 1원 단위까지 비중대로 배분·매도하며 정수 주 매수 제약은 두지 않았고, 주식 거래 수수료는 반영하지 않았습니다. 부대비용은 주택 취득 시 {broker_pct:.1f}%만 반영합니다. AI 1위 주식 버킷의 KB국민은행·컴포즈커피는 직접 매수 불가(비상장)라, <code>stock_tradeability</code>의 교육용 대체 매핑 규칙(상장 지주사·대체 ETF)을 따릅니다 — 매수 추천 아님.</li>
         </ul>
       </div>
     </div>
+    {trade_map_method}
     <div class="subhead"><h3>③ 모델 가정 — 단일 출처 data/model_params.json</h3><span class="aside">결과 화면에도 같은 값 표시</span></div>
     <div class="two-col">
       <table class="data">
@@ -890,6 +1049,8 @@ def build_index(S, P, F, site_url):
           <tr><td>강제 매각 할인</td><td class="r">시가의 {haircut:.0f}% ({100 - haircut:.0f}% 할인)</td></tr>
           <tr><td>비상금</td><td class="r">생활비 × {em}개월</td></tr>
           <tr><td>주식 버킷 최소 단위</td><td class="r">소수점 ETF 가정 — 최소 매수 단위 없음 · 1원 단위 배분</td></tr>
+          <tr><td>AI 1위 주식 버킷 실제 편입 (대체 매핑)</td><td class="r">{esc(trade_map_note_ko)}</td></tr>
+          <tr><td>비교 방식 — 기본 · 순수 비중 비교</td><td class="r">{esc(cm_default_desc)} / {esc(cm_pure_desc)}</td></tr>
           <tr><td>월 적자 충당 순서</td><td class="r">예금 → 주식 → 주택 강제매각</td></tr>
           <tr><td>투자 비중 자동 조정</td><td class="r">UI 5% 단위 · 모델은 입력 비중을 합계 100%로 정규화</td></tr>
           <tr><td>연 수익률·배당·예금·주담대 금리</td><td class="r">위 ② 표 · 전략별 가정</td></tr>
@@ -1159,6 +1320,19 @@ def build_category(S, P, F, site_url, key):
         "mortgage_spread": "%.2f" % P["rates"]["mortgage_spread"],
     }
     role_text = role_tpl.format(**fmt_vars)
+    tm_item = trade_item_by_category(P, key)
+    trade_callout = ""
+    role_text_full = role_text
+    if tm_item:
+        cls = "trade-yes" if tm_item.get("tradeable") else "trade-no"
+        disc = (P.get("stock_tradeability") or {}).get("disclaimer_ko", "교육용 대체 매핑 규칙 — 매수 추천 아님")
+        role_text_full = role_text + " 거래 가능 여부: %s — %s. 대체 규칙: %s. (%s)" % (
+            tm_item["brand"], tm_item["status_ko"], tm_item["rule_ko"], disc)
+        trade_callout = ('<p class="callout trade-callout" id="trade-callout"><b>거래 가능 여부:</b> %s — <span class="%s">%s</span>'
+                         '<br><b>대체 매핑 규칙:</b> %s'
+                         '<br><span style="color:var(--muted)">%s — %s</span></p>' % (
+                             esc(tm_item["brand"]), cls, esc(tm_item["status_ko"]), esc(tm_item["rule_ko"]),
+                             esc(tm_item.get("reason_ko", "")), esc(disc)))
 
     ranks = []
     for r in c["rankings"]:
@@ -1213,6 +1387,7 @@ def build_category(S, P, F, site_url, key):
     <div class="page-body">
       <p><b>역할:</b> %s</p>
       <p class="callout">%s</p>
+      %s
       <p>아래 표는 이 지수와 무관하게, 같은 기준(금리 보합 %.2f%%, 월 생활비 %s, 세금 반영)에서 세 수저가 10년 뒤 얻는 순자산입니다. 시뮬레이터에서 수저·소득·비중을 직접 바꿔 볼 수 있습니다.</p>
       <table class="data">
         <thead><tr><th>수저</th><th class="r">AI 1위만 (보합)</th><th class="r">공식 계산 분산 (보합)</th><th class="r">AI − 분산</th></tr></thead>
@@ -1228,12 +1403,12 @@ def build_category(S, P, F, site_url, key):
 </main>""" % (
         rel, esc(c["name"]), esc(c["name"]), esc(c["week"]), esc(c["edition"]),
         esc(c["name"]), esc(top["name"]), "%.1f" % top["score"],
-        esc(role_text),
+        esc(role_text_full),
         esc(top["name"]), "%.1f" % top["score"], esc(c["week"]), format(c.get("brands", 0), ","),
         esc(c["week"]), esc(c["name"]), "".join(ranks),
         GENRANK, esc(c["href"]), esc(c["name"]), esc(c["week"]), esc(c["edition"]),
         "".join(qs),
-        esc(role), esc(role_text), P["scenarios"]["flat"]["base_rate"], won(P["living_default"]), "".join(rows),
+        esc(role), esc(role_text), trade_callout, P["scenarios"]["flat"]["base_rate"], won(P["living_default"]), "".join(rows),
         rel, rel, esc(key), esc(c["name"]),
     )
 
@@ -1241,7 +1416,7 @@ def build_category(S, P, F, site_url, key):
         "@context": "https://schema.org",
         "@graph": [
             {"@type": "Article", "headline": "%s 1위 — %s (%s점, GenRank 측정 주 %s)" % (c["name"], top["name"], "%.1f" % top["score"], c["week"]),
-             "description": role_text,
+             "description": role_text_full,
              "inLanguage": "ko-KR", "datePublished": NOW.strftime("%Y-%m-%d"), "dateModified": NOW.strftime("%Y-%m-%d"),
              "mainEntityOfPage": site_url + "/category/%s/" % key,
              "author": {"@type": "Organization", "name": SITE_NAME},
@@ -1257,7 +1432,7 @@ def build_category(S, P, F, site_url, key):
     }
     title = "%s AI 추천 1위 %s (%s점) — GenRank 측정 주 %s | 수저 시뮬레이터" % (c["name"], top["name"], "%.1f" % top["score"], c["week"])
     desc = "%s: %s 1위 %s(%s점). %s GenRank 측정 주 %s · %s 에디션 기준 상위 10개와 질문, 그리고 이 지수가 10년 자산 시뮬레이션에서 하는 역할." % (
-        c["name"], c["name"], top["name"], "%.1f" % top["score"], role_text[:110], c["week"], c["edition"])
+        c["name"], c["name"], top["name"], "%.1f" % top["score"], role_text_full[:140], c["week"], c["edition"])
     return head(title, desc, site_url + "/category/%s/" % key, site_url + "/assets/og/category-%s.png" % key, jsonld, rel) + "\n<body>" + body + site_footer(rel, week, edition) + "\n</body>\n</html>\n"
 
 

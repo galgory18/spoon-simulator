@@ -11,7 +11,7 @@
   var WKEYS = ["house", "stock", "deposit"];
 
   var state = {
-    spoon: "bronze", scenario: "flat", strategy: "ai",
+    spoon: "bronze", scenario: "flat", strategy: "ai", compareMode: "strategy",
     income: P.spoons.bronze.income, living: P.living_default,
     weights: { house: 70, stock: 25, deposit: 5 }, taxOn: true
   };
@@ -66,6 +66,7 @@
       if (wh + ws + wd > 0) state.weights = { house: wh, stock: ws, deposit: wd };
     }
     if (q.get("tax") === "0") state.taxOn = false;
+    if (q.get("cm") && P.compare_modes && P.compare_modes.modes && P.compare_modes.modes[q.get("cm")]) state.compareMode = q.get("cm");
   }
 
   function stateQuery() {
@@ -73,7 +74,8 @@
     return [
       ["spoon", state.spoon], ["scen", state.scenario], ["strat", state.strategy],
       ["income", Math.round(state.income / 10000)], ["living", Math.round(state.living / 10000)],
-      ["wh", w.house], ["ws", w.stock], ["wd", w.deposit], ["tax", state.taxOn ? 1 : 0]
+      ["wh", w.house], ["ws", w.stock], ["wd", w.deposit], ["tax", state.taxOn ? 1 : 0],
+      ["cm", state.compareMode]
     ].map(function (kv) { return kv[0] + "=" + kv[1]; }).join("&");
   }
 
@@ -87,7 +89,7 @@
 
   function currentSim() {
     return M.simulate(P, {
-      spoon: state.spoon, scenario: state.scenario, strategy: state.strategy,
+      spoon: state.spoon, scenario: state.scenario, strategy: state.strategy, compareMode: state.compareMode,
       income: state.income, living: state.living, weights: state.weights, taxOn: state.taxOn
     });
   }
@@ -95,9 +97,30 @@
   function otherSim() {
     var os = state.strategy === "ai" ? "div" : "ai";
     return M.simulate(P, {
-      spoon: state.spoon, scenario: state.scenario, strategy: os,
+      spoon: state.spoon, scenario: state.scenario, strategy: os, compareMode: state.compareMode,
       income: state.income, living: state.living, weights: P.strategies[os].weights, taxOn: state.taxOn
     });
+  }
+
+  function modeInfo(mode) {
+    var ms = (P.compare_modes && P.compare_modes.modes) || {};
+    return ms[mode || state.compareMode] || ms.strategy || { name_ko: "전략 차이 비교", desc_ko: "" };
+  }
+
+  function pureShared() {
+    var ms = (P.compare_modes && P.compare_modes.modes) || {};
+    return (ms.pure_weight && ms.pure_weight.shared) || {};
+  }
+
+  function pureSharedKo() {
+    var sh = pureShared();
+    return "공통 DSR " + Math.round((sh.dsr_cap || 0) * 100) + "% · 스트레스 DSR +" + fmt2(sh.stress_add || 0) + "%p · 배당 " + Number(sh.dividend_yield || 0).toFixed(1) + "% · 과세 ISA";
+  }
+
+  function modeDesc(mode) {
+    var d = modeInfo(mode).desc_ko || "";
+    if ((mode || state.compareMode) === "pure_weight") d = d + " (" + pureSharedKo() + ")";
+    return d;
   }
 
   // ---------------------------------------------------------------- chart
@@ -156,10 +179,11 @@
     return "출발 " + CLASS_NAMES[cur.startClass] + " → 2036년 " + CLASS_NAMES[cur.finalClass] + " " + tag;
   }
 
-  function compareLineHtml(cur, other, otherLabel) {
+  function compareLineHtml(cur, other, otherLabel, compareMode) {
     var gap = cur.netWorth - other.netWorth;
     var b = gap >= 0 ? '<b class="pos">' + esc(won(Math.abs(gap))) + " 앞섰습니다</b>" : '<b class="neg">' + esc(won(Math.abs(gap))) + " 뒤졌습니다</b>";
-    return "입력 조건은 같고 전략 가정만 <b>" + esc(otherLabel) + "</b>으로 바꾸면 " + esc(won(other.netWorth)) + " — " + b;
+    var lead = compareMode === "pure_weight" ? "입력 조건과 DSR·세금·배당까지 같게 두고 비중만 " : "입력 조건은 같고 전략 가정만 ";
+    return lead + "<b>" + esc(otherLabel) + "</b>으로 바꾸면 " + esc(won(other.netWorth)) + " — " + b;
   }
 
   function ledgerCellsHtml(cur) {
@@ -193,7 +217,8 @@
       ["· 양도세 간이 추정", m(cur.final.saleTax), m(other.final.saleTax)],
       ["2036년 계급", CLASS_NAMES[cur.finalClass], CLASS_NAMES[other.finalClass]]
     ];
-    var html = '<table class="data"><thead><tr><th>항목</th><th class="r">이번 선택</th><th class="r">' + esc(otherLabel) + ' (같은 입력 · 전략 가정만 변경)</th></tr></thead><tbody>';
+    var suffix = state.compareMode === "pure_weight" ? " (같은 입력 + DSR·세금·배당 동일 · 비중만 변경)" : " (같은 입력 · 전략 가정만 변경)";
+    var html = '<table class="data"><thead><tr><th>항목</th><th class="r">이번 선택</th><th class="r">' + esc(otherLabel) + suffix + '</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       html += "<tr><td>" + esc(r[0]) + '</td><td class="r">' + esc(r[1]) + '</td><td class="r">' + esc(r[2]) + "</td></tr>";
     });
@@ -205,9 +230,12 @@
     var cst = P.strategies[ci.strategy], ost = P.strategies[oi.strategy];
     var csp = P.spoons[ci.spoon];
     var sc = P.scenarios[ci.scenario];
+    var pure = state.compareMode === "pure_weight";
+    var sh = pureShared();
+    var mode = modeInfo(state.compareMode);
     function wts(inp) { var w = inp.weights; return Math.round(w.house) + " / " + Math.round(w.stock) + " / " + Math.round(w.deposit); }
     function ret(st) { var r = st.returns[ci.scenario]; return r.house.toFixed(1) + "% / " + r.stock.toFixed(1) + "%"; }
-    function stress(st) { return "+" + st.stress_add.toFixed(2) + "%p (" + (st.stress_label || "가정") + ")"; }
+    function stress(add, label) { return "+" + Number(add).toFixed(2) + "%p (" + (label || "가정") + ")"; }
     var same = [
       ["출발 수저 · 초기 자산", CLASS_NAMES[ci.spoon] + " · " + won(csp.initial)],
       ["월 소득 (세후)", won(ci.income)],
@@ -215,16 +243,35 @@
       ["기준금리 시나리오", sc.name + " " + sc.base_rate.toFixed(2) + "%"],
       ["세금 옵션", ci.taxOn ? "반영" : "반영 안 함(세금 0)"]
     ];
-    var diff = [
-      ["투자 비중 (부동산 / 주식 / 예금)", wts(ci) + "%", wts(oi) + "%"],
-      ["DSR 한도", Math.round(cst.dsr_cap * 100) + "%", Math.round(ost.dsr_cap * 100) + "%"],
-      ["스트레스 DSR 가산", stress(cst), stress(ost)],
-      ["연 수익률 가정 (부동산 / 주식)", ret(cst), ret(ost)],
-      ["배당수익률", cst.dividend_yield.toFixed(1) + "%", ost.dividend_yield.toFixed(1) + "%"],
-      ["금융소득 과세", cst.tax_regime || "—", ost.tax_regime || "—"]
-    ];
+    var diff;
+    if (pure) {
+      same = same.concat([
+        ["DSR 한도 (공통)", Math.round((sh.dsr_cap || 0) * 100) + "%"],
+        ["스트레스 DSR 가산 (공통)", stress(sh.stress_add || 0, sh.stress_label_ko || "공통")],
+        ["배당수익률 (공통)", Number(sh.dividend_yield || 0).toFixed(1) + "%"],
+        ["금융소득 과세 (공통)", sh.tax_regime_ko || "—"]
+      ]);
+      diff = [
+        ["투자 비중 (부동산 / 주식 / 예금)", wts(ci) + "%", wts(oi) + "%"],
+        ["연 수익률 가정 (부동산 / 주식 — 대상 자산)", ret(cst), ret(ost)]
+      ];
+    } else {
+      diff = [
+        ["투자 비중 (부동산 / 주식 / 예금)", wts(ci) + "%", wts(oi) + "%"],
+        ["DSR 한도", Math.round(cst.dsr_cap * 100) + "%", Math.round(ost.dsr_cap * 100) + "%"],
+        ["스트레스 DSR 가산", stress(cst.stress_add, cst.stress_label), stress(ost.stress_add, ost.stress_label)],
+        ["연 수익률 가정 (부동산 / 주식)", ret(cst), ret(ost)],
+        ["배당수익률", cst.dividend_yield.toFixed(1) + "%", ost.dividend_yield.toFixed(1) + "%"],
+        ["금융소득 과세", cst.tax_regime || "—", ost.tax_regime || "—"]
+      ];
+    }
+    var aside = pure ? "입력 5가지 + DSR·과세·배당까지 동일 · 비중만 비교" : "입력 5가지는 동일 · 전략 가정만 교체";
+    var note = pure
+      ? '<p class="cond-note">비교는 <b>수저·초기 자산·월 소득·월 생활비·기준금리 시나리오·세금 옵션</b>에 더해 <b>DSR ' + Math.round((sh.dsr_cap || 0) * 100) + '%·스트레스 DSR +' + fmt2(sh.stress_add || 0) + '%p·배당 ' + Number(sh.dividend_yield || 0).toFixed(1) + '%·금융소득 과세(ISA)</b>까지 두 전략에 똑같이 두고, <b>투자 비중과 대상 자산(AI 1위 편입 vs 분산 바스켓)의 수익률 가정</b>만 바꿔 추정한 것입니다. 두 열의 차이는 비중과 편입 자산에서만 나옵니다.</p>'
+      : '<p class="cond-note">비교는 <b>수저·초기 자산·월 소득·월 생활비·기준금리 시나리오·세금 옵션</b>을 똑같이 두고, <b>전략 가정(투자 비중·DSR 한도·스트레스 DSR·수익률·배당·과세)</b>만 바꿔 추정한 것입니다. 두 열의 차이는 전략 가정에서만 나옵니다.</p>';
     var h = '<div class="compare-conds" id="compare-conds">' +
-      '<div class="subhead"><h3>비교 조건 — 무엇이 같고 무엇이 다른가</h3><span class="aside">입력 5가지는 동일 · 전략 가정만 교체</span></div>' +
+      '<div class="compare-mode-bar" id="compare-mode-bar"><b>비교 방식</b> <span class="mode-pill" id="compare-mode-name">' + esc(mode.name_ko || "전략 차이 비교") + '</span> <span class="mode-desc" id="compare-mode-inline">' + esc(modeDesc(state.compareMode)) + '</span></div>' +
+      '<div class="subhead"><h3>비교 조건 — 무엇이 같고 무엇이 다른가</h3><span class="aside">' + esc(aside) + '</span></div>' +
       '<table class="data cond-table"><thead><tr><th>변수</th><th class="r">이번 선택: ' + esc(cst.name) + '</th><th class="r">비교: ' + esc(ost.name) + '</th><th class="r">구분</th></tr></thead><tbody>';
     same.forEach(function (r) {
       h += '<tr><td>' + esc(r[0]) + '</td><td class="r" colspan="2">' + esc(r[1]) + '</td><td class="r"><span class="cond-same">동일</span></td></tr>';
@@ -232,30 +279,51 @@
     diff.forEach(function (r) {
       h += '<tr><td>' + esc(r[0]) + '</td><td class="r">' + esc(r[1]) + '</td><td class="r">' + esc(r[2]) + '</td><td class="r"><span class="cond-diff">다름</span></td></tr>';
     });
-    h += '</tbody></table><p class="cond-note">비교는 <b>수저·초기 자산·월 소득·월 생활비·기준금리 시나리오·세금 옵션</b>을 똑같이 두고, <b>전략 가정(투자 비중·DSR 한도·스트레스 DSR·수익률·배당·과세)</b>만 바꿔 추정한 것입니다. 두 열의 차이는 전략 가정에서만 나옵니다.</p></div>';
+    h += '</tbody></table>' + note + '</div>';
     return h;
   }
 
   function assumptionStripHtml(cur) {
     var pr = cur.params;
-    return '<div class="assumption-strip" id="assumption-strip"><b>이 결과에 적용한 가정</b> 부동산 ' + fmt2(pr.rH) + '% · 주식 ' + fmt2(pr.rS) + '% · 예금 ' + fmt2(pr.rD) + '% · 주담대 ' + fmt2(pr.rM) + '% · 배당 ' + fmt2(pr.dy) + '% · 물가 ' + fmt2(P.inflation) + '% · 강제매각 시가 ' + Math.round(P.forced_sale_haircut * 100) + '% · DSR ' + Math.round(pr.dsrCap * 100) + '%</div>';
+    var suffix = state.compareMode === "pure_weight" ? " · 비교 방식: 순수 비중 비교(" + pureSharedKo() + ")" : "";
+    return '<div class="assumption-strip" id="assumption-strip"><b>이 결과에 적용한 가정</b> 부동산 ' + fmt2(pr.rH) + '% · 주식 ' + fmt2(pr.rS) + '% · 예금 ' + fmt2(pr.rD) + '% · 주담대 ' + fmt2(pr.rM) + '% · 배당 ' + fmt2(pr.dy) + '% · 물가 ' + fmt2(P.inflation) + '% · 강제매각 시가 ' + Math.round(P.forced_sale_haircut * 100) + '% · DSR ' + Math.round(pr.dsrCap * 100) + '%' + suffix + '</div>';
+  }
+
+  function tradeMapHtml() {
+    var tm = P.stock_tradeability || {};
+    var disc = tm.disclaimer_ko || "교육용 대체 매핑 규칙 — 매수 추천 아님";
+    var rows = (tm.items || []).map(function (it) {
+      var cls = it.tradeable ? "trade-yes" : "trade-no";
+      return '<tr><td><b>' + esc(it.used_ko) + '</b><br><span style="color:var(--muted)">' + esc(it.category_name_ko) + " · " + esc(it.category) + "</span></td>" +
+        '<td><b>' + esc(it.brand) + '</b><br><span style="color:var(--muted)">' + esc(it.reason_ko || "") + "</span></td>" +
+        '<td><span class="' + cls + '">' + esc(it.status_ko) + "</span></td>" +
+        "<td>" + esc(it.rule_ko) + "</td></tr>";
+    }).join("");
+    return '<div class="trade-map" id="trade-map">' +
+      '<div class="subhead"><h3>' + esc(tm.title_ko || "AI 1위 실제 편입 자산") + '</h3><span class="aside">' + esc(disc) + "</span></div>" +
+      '<table class="data trade-table"><thead><tr><th>구분 · 사용처</th><th>GenRank 1위 브랜드</th><th>거래 가능 여부</th><th>매수 대체 규칙 (실제 편입 가정)</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+      '<p class="cond-note">' + esc(tm.note_ko || "") + " <b>" + esc(disc) + "</b></p></div>";
   }
 
   function assumptionsHtml(cur) {
     var pr = cur.params, st = P.strategies[cur.input.strategy];
+    var mode = modeInfo(state.compareMode);
+    var tradeLine = (P.assumptions && P.assumptions.stock_trade_map_ko) || "—";
     var rows = [
       ["부동산 연 수익률 (임대 포함)", fmt2(pr.rH) + "%"],
       ["주식 연 수익률 (배당 포함)", fmt2(pr.rS) + "%"],
       ["배당수익률", fmt2(pr.dy) + "%"],
       ["예금금리 (= 기준금리 " + spreadSign(P.rates.deposit_spread) + "%p)", fmt2(pr.rD) + "%"],
       ["주담대 금리 (= 기준금리 " + spreadSign(P.rates.mortgage_spread) + "%p)", fmt2(pr.rM) + "%"],
-      ["스트레스 DSR 적용 금리", fmt2(pr.stressRate) + "% (= 주담대 " + fmt2(pr.r0) + "% + 가산 " + fmt2(st.stress_add) + "%p (" + (st.stress_label || "가정") + "))"],
+      ["스트레스 DSR 적용 금리", fmt2(pr.stressRate) + "% (= 주담대 " + fmt2(pr.r0) + "% + 가산 " + fmt2(pr.stressAdd != null ? pr.stressAdd : st.stress_add) + "%p (" + (pr.stressLabel || st.stress_label || "가정") + "))"],
       ["물가상승률 (2036 계급 경계에 적용)", fmt2(P.inflation) + "%"],
       ["강제 매각 할인", "시가의 " + Math.round(P.forced_sale_haircut * 100) + "% (" + Math.round(100 - P.forced_sale_haircut * 100) + "% 할인)"],
       ["비상금", "생활비 × " + P.emergency_months + "개월"],
       ["주식 버킷 최소 단위", "소수점 ETF 가정 — 최소 매수 단위 없음(1원 단위 배분)"],
+      ["AI 1위 주식 버킷 실제 편입 (대체 매핑)", tradeLine],
       ["투자 비중", "부동산 " + Math.round(cur.input.weights.house) + "% · 주식 " + Math.round(cur.input.weights.stock) + "% · 예금 " + Math.round(cur.input.weights.deposit) + "%"],
-      ["금융소득 과세", st.tax_regime || "—"]
+      ["금융소득 과세", pr.taxRegime || st.tax_regime || "—"],
+      ["비교 방식", (mode.name_ko || "전략 차이 비교") + " — " + modeDesc(state.compareMode)]
     ];
     var h = '<div class="assumptions-block" id="assumptions">' +
       '<div class="subhead"><h3>이 결과에 쓰인 가정</h3><span class="aside">data/model_params.json 단일 출처 · 설명용 가정</span></div>' +
@@ -269,8 +337,11 @@
 
   function reasonsHtml(cur, other, otherLabel) {
     var st = P.strategies[state.strategy], out = [];
+    var pure = state.compareMode === "pure_weight";
+    var effCap = Math.round(cur.params.dsrCap * 100);
+    var gapLead = pure ? "입력 조건과 DSR·세금·배당까지 같게 두고 비중만 " : "입력 조건은 같고 전략 가정만 ";
     if (state.strategy === "ai") {
-      out.push("AI 1위만 고르면 <b>DSR " + Math.round(st.dsr_cap * 100) + "% 한도</b>까지 대출을 받습니다: 대출 " + won(cur.loan0) + " · 주택 매수가 " + won(cur.price0) + " (자기자본 " + won(cur.down0) + " + 대출). 월 원리금은 " + won(cur.pay0) + "으로 소득의 <b>" + pct(cur.payRatio0) + "%</b>.");
+      out.push("AI 1위만 고르면 <b>DSR " + effCap + "% 한도</b>까지 대출을 받습니다: 대출 " + won(cur.loan0) + " · 주택 매수가 " + won(cur.price0) + " (자기자본 " + won(cur.down0) + " + 대출). 월 원리금은 " + won(cur.pay0) + "으로 소득의 <b>" + pct(cur.payRatio0) + "%</b>.");
       if (cur.cashZeroYear) {
         out.push("생활비 " + won(state.living) + "을 더하면 매달 <b>" + pct((state.living + cur.pay0 - state.income) / 1e4) + "만 원 적자</b> — " + P.emergency_months + "개월치 비상금이 <b>" + cur.cashZeroYear + "년 차에 바닥납니다(현금고갈)</b>.");
       } else {
@@ -280,16 +351,20 @@
         out.push(cur.forcedSaleYear + "년 차에는 유동자산이 모두 바닥나 <b>주택이 시가의 " + Math.round(P.forced_sale_haircut * 100) + "%로 강제 매각</b>됩니다. 대출을 상환하고 남은 돈은 예금으로 들어갑니다.");
       }
       var gap = cur.netWorth - other.netWorth;
-      out.push("10년 뒤 순자산은 " + won(cur.netWorth) + " — 입력 조건은 같고 전략 가정만 " + esc(otherLabel) + "으로 바꾸면 " + won(other.netWorth) + " (" + (gap >= 0 ? "+" : "−") + won(Math.abs(gap)) + ").");
+      out.push("10년 뒤 순자산은 " + won(cur.netWorth) + " — " + gapLead + esc(otherLabel) + "으로 바꾸면 " + won(other.netWorth) + " (" + (gap >= 0 ? "+" : "−") + won(Math.abs(gap)) + ").");
     } else {
-      out.push("공식 계산 분산은 <b>DSR " + Math.round(st.dsr_cap * 100) + "% 자율 한도</b>로 대출을 조입니다: 대출 " + won(cur.loan0) + " · 주택 " + won(cur.price0) + " · 월 원리금 " + won(cur.pay0) + "(소득의 " + pct(cur.payRatio0) + "%).");
-      out.push("비상금 " + P.emergency_months + "개월치(" + won(P.emergency_months * state.living) + ")를 떼고 <b>부동산 " + Math.round(state.weights.house) + "% · 주식 " + Math.round(state.weights.stock) + "% · 예금 " + Math.round(state.weights.deposit) + "%</b>로 3분산, ISA로 금융소득 " + Math.round(P.tax.isa_exempt / 10000).toLocaleString("ko-KR") + "만 원까지 비과세(초과 " + pct(P.tax.isa_rate * 100) + "%)로 둡니다.");
+      out.push("공식 계산 분산은 <b>DSR " + effCap + "% 자율 한도</b>로 대출을 조입니다: 대출 " + won(cur.loan0) + " · 주택 " + won(cur.price0) + " · 월 원리금 " + won(cur.pay0) + "(소득의 " + pct(cur.payRatio0) + "%).");
+      if (pure) {
+        out.push("비상금 " + P.emergency_months + "개월치(" + won(P.emergency_months * state.living) + ")를 떼고 <b>부동산 " + Math.round(state.weights.house) + "% · 주식 " + Math.round(state.weights.stock) + "% · 예금 " + Math.round(state.weights.deposit) + "%</b>로 3분산. 순수 비중 비교에서는 과세도 두 전략에 같은 ISA 규칙(금융소득 " + Math.round(P.tax.isa_exempt / 10000).toLocaleString("ko-KR") + "만 원까지 비과세, 초과 " + pct(P.tax.isa_rate * 100) + "%)을 적용합니다.");
+      } else {
+        out.push("비상금 " + P.emergency_months + "개월치(" + won(P.emergency_months * state.living) + ")를 떼고 <b>부동산 " + Math.round(state.weights.house) + "% · 주식 " + Math.round(state.weights.stock) + "% · 예금 " + Math.round(state.weights.deposit) + "%</b>로 3분산, ISA로 금융소득 " + Math.round(P.tax.isa_exempt / 10000).toLocaleString("ko-KR") + "만 원까지 비과세(초과 " + pct(P.tax.isa_rate * 100) + "%)로 둡니다.");
+      }
       var g2 = cur.netWorth - other.netWorth;
-      out.push("10년 뒤 순자산은 " + won(cur.netWorth) + " — 입력 조건은 같고 전략 가정만 " + esc(otherLabel) + "으로 바꾸면 " + won(other.netWorth) + " (" + (g2 >= 0 ? "+" : "−") + won(Math.abs(g2)) + ").");
+      out.push("10년 뒤 순자산은 " + won(cur.netWorth) + " — " + gapLead + esc(otherLabel) + "으로 바꾸면 " + won(other.netWorth) + " (" + (g2 >= 0 ? "+" : "−") + won(Math.abs(g2)) + ").");
     }
     var upBase = P.scenarios.up.base_rate, upMort = upBase + P.rates.mortgage_spread;
     var curBase = P.scenarios[state.scenario].base_rate;
-    var up = M.simulate(P, { spoon: state.spoon, scenario: "up", strategy: state.strategy, income: state.income, living: state.living, weights: state.weights, taxOn: state.taxOn });
+    var up = M.simulate(P, { spoon: state.spoon, scenario: "up", strategy: state.strategy, compareMode: state.compareMode, income: state.income, living: state.living, weights: state.weights, taxOn: state.taxOn });
     if (state.scenario === "up") {
       out.push("금리 상승(" + fmt2(upBase) + "% · 주담대 " + fmt2(upMort) + "%) 시나리오에서는 월 원리금이 " + won(cur.pay0) + "(소득의 " + pct(cur.payRatio0) + "%)까지 오르고, 10년 뒤 순자산은 " + won(cur.netWorth) + "입니다.");
     } else {
@@ -301,7 +376,7 @@
 
   function condText() {
     var sp = P.spoons[state.spoon].name;
-    return sp + " · 금리 " + SCEN_NAME[state.scenario] + " " + P.scenarios[state.scenario].base_rate.toFixed(2) + "% · " + STRAT_NAME[state.strategy];
+    return sp + " · 금리 " + SCEN_NAME[state.scenario] + " " + P.scenarios[state.scenario].base_rate.toFixed(2) + "% · " + STRAT_NAME[state.strategy] + (state.compareMode === "pure_weight" ? " · 순수 비중 비교" : "");
   }
 
   function renderResult() {
@@ -314,7 +389,7 @@
       '  <div class="overline">10년 뒤(2036년) 순자산 · <b>' + esc(condText()) + "</b></div>" +
       '  <div class="big-number" id="nw-big">' + esc(wp[0]) + '<span class="unit">' + esc(wp[1]) + "</span></div>" +
       '  <div class="class-move" id="class-move">' + classMoveHtml(cur) + "</div>" +
-      '  <p class="compare-line" id="compare-line">' + compareLineHtml(cur, other, otherLabel) + "</p>" +
+      '  <p class="compare-line" id="compare-line">' + compareLineHtml(cur, other, otherLabel, state.compareMode) + "</p>" +
       assumptionStripHtml(cur) +
       "</div>" +
       '<div class="chart-wrap">' +
@@ -323,12 +398,13 @@
       svgChart(cur, other, state.strategy) +
       "</div>" +
       '<div class="ledger-grid">' + ledgerCellsHtml(cur) + "</div>" +
-      '<div class="subhead"><h3>2036년 결산표</h3><span class="aside">입력 조건 동일 · 전략 가정만 변경</span></div>' +
+      '<div class="subhead"><h3>2036년 결산표</h3><span class="aside">' + (state.compareMode === "pure_weight" ? "입력 조건 + DSR·세금·배당 동일 · 비중만 변경" : "입력 조건 동일 · 전략 가정만 변경") + '</span></div>' +
       breakdownHtml(cur, other, otherLabel) +
       compareConditionsHtml(cur, other) +
       '<div class="subhead"><h3>숫자로 읽는 이유</h3><span class="aside">입력값에서 바로 계산</span></div>' +
       '<ol class="reasons" id="reasons">' + reasonsHtml(cur, other, otherLabel) + "</ol>" +
-      assumptionsHtml(cur);
+      assumptionsHtml(cur) +
+      tradeMapHtml();
     $("#result-root").innerHTML = html;
     window.__spoonLast = { cur: cur, other: other, otherLabel: otherLabel };
     updateSticky(cur, other);
@@ -366,6 +442,14 @@
     if (sum) sum.textContent = "합계 " + Math.round(state.weights.house + state.weights.stock + state.weights.deposit) + "%";
     var tax = $("#tax-on");
     if (tax) tax.checked = state.taxOn;
+    $$(".seg-btn[data-compare-mode]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.compareMode === state.compareMode)); });
+    var cmd = $("#compare-mode-desc");
+    if (cmd) cmd.textContent = modeDesc(state.compareMode);
+    var pure = state.compareMode === "pure_weight";
+    var commonCap = Math.round((pureShared().dsr_cap || 0) * 100);
+    var sai = $("#strat-note-ai"), sdiv = $("#strat-note-div");
+    if (sai) sai.textContent = pure ? "공통 DSR " + commonCap + "% · 비중만 비교" : "DSR " + Math.round(P.strategies.ai.dsr_cap * 100) + "% · 몰빵";
+    if (sdiv) sdiv.textContent = pure ? "공통 DSR " + commonCap + "% · 비중만 비교" : "DSR " + Math.round(P.strategies.div.dsr_cap * 100) + "% · 3분산";
   }
 
   function rebalance(key, rawVal) {
@@ -408,6 +492,7 @@
     var lines = [];
     lines.push("[수저 시뮬레이터] 대출·세금 체크리스트");
     lines.push("조건: " + condText() + " · 월 소득 " + won(state.income) + " · 생활비 " + won(state.living) + " · 비중 부동산 " + Math.round(state.weights.house) + "%/주식 " + Math.round(state.weights.stock) + "%/예금 " + Math.round(state.weights.deposit) + "%");
+    lines.push("비교 방식: " + (modeInfo(state.compareMode).name_ko || "") + " — " + modeDesc(state.compareMode));
     lines.push("");
     lines.push("1) DSR — 연소득 " + won(state.income * 12) + " × " + Math.round(cur.params.dsrCap * 100) + "% = 월 원리금 한도 " + won(state.income * cur.params.dsrCap));
     lines.push("   · 스트레스 DSR 금리 " + pct(cur.params.stressRate, 2) + "% (= 주담대 " + pct(cur.params.r0, 2) + "% + 스트레스 " + pct(cur.params.stressAdd, 2) + "%p)로 한도 산정 → 대출 " + won(cur.loan0));
@@ -418,6 +503,7 @@
     lines.push("5) 양도세 — 1주택 " + (P.tax.sale_tax_cap / 1e8) + "억 원 이하 비과세(2년 이상 보유·거주), 초과분은 간이 추정 반영");
     lines.push("6) 예금자보호 한도 1억 원(2025-09~) — 초과분은 은행별 분산");
     lines.push("7) 가정 — 부동산 " + pct(cur.params.rH) + "% · 주식 " + pct(cur.params.rS) + "% · 예금 " + pct(cur.params.rD, 2) + "% · 주담대 " + pct(cur.params.rM, 2) + "% · 배당 " + pct(cur.params.dy) + "% · 물가 " + pct(P.inflation) + "% · 강제매각 시가 " + Math.round(P.forced_sale_haircut * 100) + "% · 주식 버킷 소수점 ETF 가정");
+    lines.push("8) AI 1위 주식 버킷 대체 매핑 — " + ((P.assumptions && P.assumptions.stock_trade_map_ko) || "교육용 대체 매핑 규칙, 매수 추천 아님"));
     lines.push("");
     lines.push("계산 결과: 10년 뒤 순자산 " + won(cur.netWorth) + " · 총 이자 " + won(cur.interestTotal) + " · 총 세금 " + won(cur.taxTotal));
     lines.push("(현금고갈: " + (cur.cashZeroYear ? cur.cashZeroYear + "년 차" : "없음") + " · 강제매각: " + (cur.forcedSaleYear ? cur.forcedSaleYear + "년 차" : "없음") + ")");
@@ -504,7 +590,8 @@
     var y3 = y2 + 54;
     g.strokeStyle = RULE; g.lineWidth = 1; g.beginPath(); g.moveTo(M0, y3 - 26); g.lineTo(1080 - M0, y3 - 26); g.stroke();
     g.fillStyle = INK; g.font = "28px " + SANS;
-    g.fillText("입력 조건은 같고 전략 가정만 " + otherLabel + "으로 바꾸면 " + won(other.netWorth), M0, y3 + 12);
+    var leadCard = state.compareMode === "pure_weight" ? "입력 조건과 DSR·세금·배당까지 같게 두고 비중만 " : "입력 조건은 같고 전략 가정만 ";
+    g.fillText(leadCard + otherLabel + "으로 바꾸면 " + won(other.netWorth), M0, y3 + 12);
     var gap = cur.netWorth - other.netWorth;
     g.fillStyle = gap >= 0 ? GREEN : BRICK; g.font = "700 34px " + SANS;
     g.fillText((gap >= 0 ? "+" : "−") + won(Math.abs(gap)) + (gap >= 0 ? " 앞섬" : " 뒤짐"), M0, y3 + 62);
@@ -714,6 +801,12 @@
         state.strategy = b.dataset.strategy;
         var w = P.strategies[state.strategy].weights;
         state.weights = { house: w.house, stock: w.stock, deposit: w.deposit };
+        refresh();
+      });
+    });
+    $$(".seg-btn[data-compare-mode]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        state.compareMode = b.dataset.compareMode;
         refresh();
       });
     });

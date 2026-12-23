@@ -27,7 +27,11 @@
   },
   "assumptions": {
     "stock_bucket": "fractional_etf",
-    "stock_bucket_ko": "주식 버킷은 소수점 ETF(최소 매수 단위 없음)로 가정 — 1원 단위까지 비중대로 배분하고 1만 원 미만 잔여금도 같은 주식 수익률로 운용",
+    "stock_bucket_ko": "주식 버킷은 소수점 ETF(최소 매수 단위 없음)로 가정 — 1원 단위까지 비중대로 배분하고 1만 원 미만 잔여금도 같은 주식 수익률로 운용. AI 1위 주식 버킷의 브랜드(KB국민은행·컴포즈커피)는 직접 매수 불가라 stock_tradeability의 교육용 대체 매핑 규칙을 따름",
+    "stock_trade_map_ko": "AI 1위 주식 버킷 실제 편입 가정: KB국민은행(비상장 자회사·직접 매수 불가) → KB금융(105560) 또는 국내 금융 ETF · 컴포즈커피(비상장·직접 매수 불가) → 국내 소비재/외식 ETF — 교육용 대체 매핑 규칙, 매수 추천 아님",
+    "compare_mode_default_ko": "전략 차이 비교 — 입력(수저·초기 자산·소득·생활비·금리 시나리오·세금 옵션) 동일 · 전략(DSR·비중·과세) 비교",
+    "compare_mode_pure_ko": "순수 비중 비교 — DSR·스트레스 DSR·배당·과세(ISA)까지 동일하게 두고 투자 비중과 AI 편입 자산만 비교",
+    "disclaimer_ko": "교육용 대체 매핑 규칙 — 매수 추천 아님 · 종목 추천이나 수익률 예측이 아닙니다",
     "weight_rounding_ko": "UI 비중 슬라이더는 5% 단위로 자동 합계 100%, 모델은 입력 비중을 합계 100%로 정규화",
     "deficit_order_ko": "월 적자 충당 순서: 예금 → 주식 → 주택 강제매각(시가의 85%)",
     "returns_note_ko": "수익률·금리·물가·강제매각 할인은 모두 설명을 위한 가정이며 미래 예측이 아님"
@@ -49,8 +53,8 @@
       },
       "targets": {
         "house": { "category": "places-realestate", "name": "세종시", "score": 77.4, "rank": 1 },
-        "stock": { "category": "services-financial", "name": "KB국민은행", "score": 578.0, "rank": 1 },
-        "hot":   { "category": "places-cafes", "name": "컴포즈커피", "score": 194.1, "rank": 1 },
+        "stock": { "category": "services-financial", "name": "KB국민은행", "score": 578.0, "rank": 1, "trade_ref": "stock_tradeability:KB국민은행" },
+        "hot":   { "category": "places-cafes", "name": "컴포즈커피", "score": 194.1, "rank": 1, "trade_ref": "stock_tradeability:컴포즈커피" },
         "deposit": { "category": "services-financial-banks", "name": "카카오뱅크", "score": 317.4, "rank": 1 }
       }
     },
@@ -72,6 +76,83 @@
         "house": { "category": "places-realestate", "name": "수도권·지방 분산 바스켓", "score": null, "rank": null },
         "stock": { "category": "services-financial-investing", "name": "시장 바스켓(국내 주식형 ETF 가정)", "score": null, "rank": null },
         "deposit": { "category": "services-financial-banks", "name": "예금자보호 1억 한도 내 분산 + ISA", "score": null, "rank": null }
+      }
+    }
+  },
+  "stock_tradeability": {
+    "title_ko": "AI 1위 실제 편입 자산 — 거래 가능 여부 · 대체 매핑 규칙",
+    "disclaimer_ko": "교육용 대체 매핑 규칙 — 매수 추천 아님 · 종목 추천이나 수익률 예측이 아닙니다",
+    "note_ko": "GenRank 1위는 브랜드·서비스 이름이라 그대로 상장 주식으로 살 수 없는 경우가 있습니다. ‘AI 1위만’ 전략의 주식 버킷(기업·주식 70% + 핫플·주식 30%)이 실제로 매수된다면 어떤 상장 자산을 가정하는지 정리한 교육용 규칙표입니다. 시뮬레이터의 주식 수익률은 개별 종목 예측이 아니라 버킷 전체에 적용한 설명용 가정입니다.",
+    "items": [
+      {
+        "brand": "KB국민은행",
+        "category": "services-financial",
+        "category_name_ko": "금융 서비스",
+        "used_ko": "AI 1위 주식 버킷의 70% (기업·주식)",
+        "bucket_share_pct": 70,
+        "listed": false,
+        "tradeable": false,
+        "status_ko": "비상장 자회사 — 직접 매수 불가",
+        "reason_ko": "KB국민은행은 상장 지주사 KB금융지주의 100% 비상장 자회사(은행)로, ‘KB국민은행’이라는 상장 주식은 없습니다.",
+        "proxy_kind_ko": "대체 상장 지주사 · 국내 금융 ETF",
+        "proxy_ko": "KB금융(105560) 또는 국내 금융 ETF",
+        "proxy_tickers": ["105560"],
+        "rule_ko": "비상장 자회사(직접 매수 불가) → 대체 상장 지주사 KB금융(105560) 또는 국내 금융 ETF(소수점/1주 단위 가정)"
+      },
+      {
+        "brand": "컴포즈커피",
+        "category": "places-cafes",
+        "category_name_ko": "카페 및 베이커리",
+        "used_ko": "AI 1위 주식 버킷의 30% (핫플·주식)",
+        "bucket_share_pct": 30,
+        "listed": false,
+        "tradeable": false,
+        "status_ko": "비상장 — 직접 매수 불가",
+        "reason_ko": "컴포즈커피는 비상장 기업이라 ‘컴포즈커피’라는 상장 주식은 없습니다.",
+        "proxy_kind_ko": "대체 지수 ETF",
+        "proxy_ko": "국내 소비재/외식 ETF",
+        "proxy_tickers": [],
+        "rule_ko": "비상장(직접 매수 불가) → 국내 소비재/외식 ETF 대체(또는 주식 버킷에서 제외하고 대체 지수 ETF로 편입)"
+      },
+      {
+        "brand": "미래에셋증권",
+        "category": "services-financial-investing",
+        "category_name_ko": "투자 및 증권",
+        "used_ko": "참고 — 증권사 1위 (주식 버킷 편입 아님)",
+        "bucket_share_pct": null,
+        "listed": true,
+        "tradeable": true,
+        "status_ko": "상장 — 직접 매수 가능",
+        "reason_ko": "미래에셋증권은 유가증권시장 상장사(006800)로 직접 매수할 수 있습니다.",
+        "proxy_kind_ko": "직접 상장",
+        "proxy_ko": "미래에셋증권(006800)",
+        "proxy_tickers": ["006800"],
+        "rule_ko": "상장(006800) — 직접 매수 가능(대체 불필요)"
+      }
+    ]
+  },
+  "compare_modes": {
+    "default": "strategy",
+    "modes": {
+      "strategy": {
+        "name_ko": "전략 차이 비교",
+        "short_ko": "전략 차이 비교",
+        "btn_small_ko": "입력 동일 · DSR 40%/20%·비중 비교",
+        "desc_ko": "입력(수저·초기 자산·소득·생활비·금리 시나리오·세금 옵션)은 똑같이 두고, 전략 가정(DSR 한도·스트레스 DSR·투자 비중·수익률·배당·과세)까지 비교합니다. — 기본값"
+      },
+      "pure_weight": {
+        "name_ko": "순수 비중 비교",
+        "short_ko": "순수 비중 비교",
+        "btn_small_ko": "동일 DSR 20% · 비중만 비교",
+        "desc_ko": "DSR·스트레스 DSR·배당·과세(ISA)를 두 전략에 똑같이 적용하고, 투자 비중과 AI 편입 자산 vs 분산 바스켓만 비교합니다.",
+        "shared": {
+          "dsr_cap": 0.2,
+          "stress_add": 3.0,
+          "stress_label_ko": "수도권·규제 (공통)",
+          "dividend_yield": 2.0,
+          "tax_regime_ko": "ISA 200만 원 비과세 · 초과 9.9% 분리과세 (공통)",
+          "tax_treatment": "isa"
+        }
       }
     }
   },

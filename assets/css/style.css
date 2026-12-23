@@ -282,6 +282,20 @@ footer.site .disc { color: var(--muted); max-width: 760px; margin-top: 8px; }
 .cond-diff { color: var(--brick); }
 .cond-note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 
+/* ---------- 비교 방식 · 대체 매핑 ---------- */
+.compare-mode-bar { border: 1px solid var(--ink); border-left: 4px solid var(--ink); background: var(--paper-2); padding: 8px 10px; margin-bottom: 12px; font-size: 12.5px; line-height: 1.55; color: var(--ink-2); }
+.compare-mode-bar b { color: var(--ink); margin-right: 4px; }
+.mode-pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; background: var(--ink); color: var(--paper); margin-right: 6px; white-space: nowrap; }
+.mode-desc { color: var(--ink-2); }
+.compare-mode-desc { display: block; margin-top: 6px; line-height: 1.55; }
+.trade-map { margin-top: 18px; }
+.trade-table td, .trade-table th { font-size: 12.5px; }
+.trade-no, .trade-yes { display: inline-block; font-size: 11px; padding: 1px 6px; border: 1px solid currentColor; white-space: nowrap; }
+.trade-no { color: var(--brick); }
+.trade-yes { color: var(--green); }
+.target-row .trade-meta { margin-top: 3px; color: var(--ink-2); }
+.trade-callout { border-left: 3px solid var(--ink); padding-left: 10px; }
+
 /* ---------- 모바일 하단 고정 미니 결과 바 ---------- */
 .mobile-sticky { display: none; }
 @media (max-width: 760px) {
@@ -337,6 +351,19 @@ footer.site .disc { color: var(--muted); max-width: 760px; margin-top: 8px; }
   .big-number { font-size: 44px; }
   .seg-btn { font-size: 12.5px; padding: 8px 2px; }
   .ledger-cell .v { font-size: 18px; }
+}
+
+@media (max-width: 760px) {
+  table.trade-table thead { display: none; }
+  table.trade-table, table.trade-table tbody, table.trade-table tr, table.trade-table td { display: block; width: 100%; }
+  table.trade-table tr { border-bottom: 1px solid var(--ink); padding: 10px 0; }
+  table.trade-table td { border-bottom: 0; padding: 3px 0; font-size: 13px; }
+  table.trade-table td:first-child { font-size: 12px; }
+  table.trade-table td:nth-child(1)::before { content: "사용처 · "; color: var(--muted); font-size: 11.5px; }
+  table.trade-table td:nth-child(2)::before { content: "GenRank 1위 · "; color: var(--muted); font-size: 11.5px; }
+  table.trade-table td:nth-child(3)::before { content: "거래 가능 여부 · "; color: var(--muted); font-size: 11.5px; }
+  table.trade-table td:nth-child(4)::before { content: "대체 규칙 · "; color: var(--muted); font-size: 11.5px; }
+  .compare-mode-bar .mode-desc { display: block; margin-top: 4px; }
 }
 
 /* ---------- 인쇄 ---------- */
