@@ -66,7 +66,19 @@ def _fit_lines(draw, text, font_path, max_size, min_size, max_width, max_lines):
     return f, _wrap(draw, text, f, max_width), min_size
 
 
-def make_og(path, overline, title, kicker=None, kicker_color=BRICK, footer_right="측정 주 2026-52 · 2026-12-20 에디션"):
+def _won_ko(v):
+    v = float(v)
+    if v >= 100000000:
+        e = v / 100000000.0
+        return ("%g" % e) + "억 원"
+    if v >= 10000000:
+        return format(int(round(v / 10000.0)), ",") + "만 원"
+    if v >= 10000:
+        return format(int(round(v / 10000.0)), ",") + "만 원"
+    return format(int(round(v)), ",") + "원"
+
+
+def make_og(path, overline, title, kicker=None, kicker_color=BRICK, footer_right="측정 주 2026-52 · 2026-12-20 에디션", masthead_right="2026-52 / 2026.12.23."):
     img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
 
@@ -75,7 +87,7 @@ def make_og(path, overline, title, kicker=None, kicker_color=BRICK, footer_right
     d.text((M, 34), "THE SPOON REPORT", font=f_brand, fill=INK)
     f_sub = _font(FONT_SANS, 15)
     d.text((M + 260, 40), "수저 시뮬레이터", font=f_sub, fill=MUTED)
-    d.text((W - M - d.textlength("2026-52 / 2026.12.23.", font=f_sub), 40), "2026-52 / 2026.12.23.", font=f_sub, fill=MUTED)
+    d.text((W - M - d.textlength(masthead_right, font=f_sub), 40), masthead_right, font=f_sub, fill=MUTED)
     d.rectangle([0, 74, W, 76], fill=INK)
     d.line([(M, 82), (W - M, 82)], fill=INK, width=1)
 
@@ -122,6 +134,8 @@ def build_all(snapshot, params, site_root=None):
 
     ko = snapshot["langs"]["ko"]
     cats = ko["categories"]
+    foot = "측정 주 %s · %s 에디션" % (ko["week"], ko["edition"])
+    mright = "%s / %s." % (ko["week"], ko["edition"].replace("-", "."))
 
     made.append(make_og(
         os.path.join(og, "default.png"),
@@ -129,15 +143,21 @@ def build_all(snapshot, params, site_root=None):
         "AI가 1위로 추천한 동네·기업만 사면, 10년 뒤 얼마 남을까?",
         kicker="금·은·동수저 · 10년 자산 비교 시뮬레이터",
         kicker_color=INK,
+        footer_right=foot, masthead_right=mright,
     ))
 
-    spoon_copy = {
-        "bronze": ("출발: 동수저 · 3,000만 원", "동수저로 10년 — AI 1위만 사면? DSR 40% 영끌의 결말", "월 260만 · 출발 3,000만 원"),
-        "silver": ("출발: 은수저 · 1억 원", "은수저로 10년 — AI 1위만 사면 금리 하락기엔 이긴다?", "월 350만 · 출발 1억 원"),
-        "gold": ("출발: 금수저 · 3억 원", "금수저로 10년 — AI 1위 집중, 금리 오르면 은수저로 추락", "월 550만 · 출발 3억 원"),
+    ai_dsr = params["strategies"]["ai"]["dsr_cap"] * 100
+    spoon_titles = {
+        "bronze": "동수저로 10년 — AI 1위만 사면? DSR %d%% 영끌의 결말" % int(round(ai_dsr)),
+        "silver": "은수저로 10년 — AI 1위만 사면 금리 하락기엔 이긴다?",
+        "gold": "금수저로 10년 — AI 1위 집중, 금리 오르면 은수저로 추락",
     }
-    for sp, (over, title, kick) in spoon_copy.items():
-        made.append(make_og(os.path.join(og, "spoon-%s.png" % sp), over, title, kicker=kick, kicker_color=INK))
+    for sp in ("bronze", "silver", "gold"):
+        spp = params["spoons"][sp]
+        over = "출발: %s · %s" % (spp["name"], _won_ko(spp["initial"]))
+        kick = "월 %s · 출발 %s" % (_won_ko(spp["income"]), _won_ko(spp["initial"]))
+        made.append(make_og(os.path.join(og, "spoon-%s.png" % sp), over, spoon_titles[sp], kicker=kick, kicker_color=INK,
+                            footer_right=foot, masthead_right=mright))
 
     for key in ko["order"]:
         c = cats[key]
@@ -148,15 +168,26 @@ def build_all(snapshot, params, site_root=None):
             "%s 1위 — %s" % (c["name"], leader[0]),
             kicker="%s점 · 측정 주 %s" % (leader[1], c.get("week", ko["week"])),
             kicker_color=BRICK,
+            footer_right=foot, masthead_right=mright,
         ))
 
-    scen_copy = {
-        "down": ("금리 시나리오: 하락 · 기준금리 2.50%", "금리가 내리면 AI 1위 집중이 이긴다 — 버틸 현금이 있다면", "기준금리 2.50% · 주담대 3.95%"),
-        "flat": ("금리 시나리오: 보합 · 기준금리 3.25%", "금리가 그대로면 — AI 1위와 분산의 승부는 10년 뒤 갈린다", "기준금리 3.25% · 주담대 4.70%"),
-        "up": ("금리 시나리오: 상승 · 기준금리 4.50%", "금리가 오르면 AI 1위 집중은 무너진다 — 금수저도 은수저로", "기준금리 4.50% · 주담대 5.95%"),
+    scen_label = {"down": "하락", "flat": "보합", "up": "상승"}
+    scen_title = {
+        "down": "금리가 내리면 AI 1위 집중이 이긴다 — 버틸 현금이 있다면",
+        "flat": "금리가 그대로면 — AI 1위와 분산의 승부는 10년 뒤 갈린다",
+        "up": "금리가 오르면 AI 1위 집중은 무너진다 — 금수저도 은수저로",
     }
-    for sc, (over, title, kick) in scen_copy.items():
-        made.append(make_og(os.path.join(og, "scenario-%s.png" % sc), over, title, kicker=kick, kicker_color=GREEN if sc == "down" else BRICK))
+    for sc in ("down", "flat", "up"):
+        b = params["scenarios"][sc]["base_rate"]
+        m = b + params["rates"]["mortgage_spread"]
+        made.append(make_og(
+            os.path.join(og, "scenario-%s.png" % sc),
+            "금리 시나리오: %s · 기준금리 %.2f%%" % (scen_label[sc], b),
+            scen_title[sc],
+            kicker="기준금리 %.2f%% · 주담대 %.2f%%" % (b, m),
+            kicker_color=GREEN if sc == "down" else BRICK,
+            footer_right=foot, masthead_right=mright,
+        ))
 
     return made
 

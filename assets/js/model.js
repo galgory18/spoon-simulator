@@ -15,9 +15,10 @@
     return principal * r * pow / (pow - 1);
   }
 
+  // 지방세법 제11조: 6억 이하 1% / 6억 초과 9억 이하 (가액 × 2 ÷ 3억 − 3)% / 9억 초과 3%
   function acquisitionRate(price, tax) {
     if (price <= tax.acq_mid_low) return tax.acq_rate_low;
-    if (price <= tax.acq_mid_high) return (price * 2 / tax.acq_mid_high - 3) / 100;
+    if (price <= tax.acq_mid_high) return (price * 2 / tax.acq_mid_divisor - 3) / 100;
     return tax.acq_rate_high;
   }
 
@@ -29,9 +30,32 @@
 
   var CLASS_ORDER = { bronze: 0, silver: 1, gold: 2 };
 
+  // 비교 방식에 따른 실제 적용 전략 파라미터 (spoon_model.py 의 strategy_effective 와 같은 규칙)
+  function strategyEffective(P, strategy, compareMode) {
+    var st = P.strategies[strategy];
+    var modes = (P.compare_modes && P.compare_modes.modes) || {};
+    if (compareMode === "pure_weight" && modes[compareMode]) {
+      var shared = modes[compareMode].shared || {};
+      return {
+        dsr_cap: shared.dsr_cap != null ? shared.dsr_cap : st.dsr_cap,
+        stress_add: shared.stress_add != null ? shared.stress_add : st.stress_add,
+        stress_label: shared.stress_label_ko || st.stress_label || "",
+        dividend_yield: shared.dividend_yield != null ? shared.dividend_yield : st.dividend_yield,
+        tax_regime: shared.tax_regime_ko || st.tax_regime || "",
+        tax_isa: shared.tax_treatment === "isa"
+      };
+    }
+    return {
+      dsr_cap: st.dsr_cap, stress_add: st.stress_add, stress_label: st.stress_label || "",
+      dividend_yield: st.dividend_yield, tax_regime: st.tax_regime || "", tax_isa: strategy === "div"
+    };
+  }
+
   function simulate(P, input) {
     var spoon = input.spoon, scenario = input.scenario, strategy = input.strategy;
     var sp = P.spoons[spoon], sc = P.scenarios[scenario], st = P.strategies[strategy];
+    var compareMode = input.compareMode || "strategy";
+    var effSt = strategyEffective(P, strategy, compareMode);
     var income = input.income != null ? input.income : sp.income;
     var living = input.living != null ? input.living : P.living_default;
     var w = input.weights || st.weights;
@@ -44,7 +68,7 @@
     var rM = sc.base_rate + P.rates.mortgage_spread;       // 시나리오의 주담대 금리(변동)
     var rD = sc.base_rate + P.rates.deposit_spread;         // 시나리오의 예금금리
     var r0 = P.rates.base_rate_now + P.rates.mortgage_spread;
-    var stressRate = r0 + st.stress_add;                    // 2026-12 대출 실행 시 스트레스 DSR 금리
+    var stressRate = r0 + effSt.stress_add;                    // 2026-12 대출 실행 시 스트레스 DSR 금리
     var tax = P.tax;
 
     var E = P.emergency_months * living;                    // 비상금 = 3개월 생활비
@@ -52,7 +76,7 @@
     var dBudget = C0 * wHouse / 100;
     var loan0 = 0;
     if (dBudget > 0) {
-      var monthlyCap = income * st.dsr_cap;                 // 월 원리금 상환 한도
+      var monthlyCap = income * effSt.dsr_cap;                 // 월 원리금 상환 한도
       loan0 = monthlyCap * (1 - Math.pow(1 + stressRate / 100 / 12, -P.rates.term_months)) / (stressRate / 100 / 12);
     }
 
@@ -77,7 +101,7 @@
     var pay0 = loan0 > 0 ? annuity(loan0, rM, P.rates.term_months) : 0;
 
     var rH = st.returns[scenario].house / 100, rS = st.returns[scenario].stock / 100;
-    var dy = st.dividend_yield / 100, rDep = rD / 100;
+    var dy = effSt.dividend_yield / 100, rDep = rD / 100;
     var holdRate = taxOn ? tax.holding_rate : 0;
 
     var taxAcq = acqTax + feeCost, taxHold = 0, taxFin = 0, taxSale = 0;
@@ -141,7 +165,7 @@
       if (m % 12 === 0) {
         var fi = finIncomeYear; finIncomeYear = 0;
         if (taxOn && fi > 0) {
-          var tf = strategy === "div"
+          var tf = effSt.tax_isa
             ? Math.max(0, fi - tax.isa_exempt) * tax.isa_rate
             : fi * tax.fin_tax;
           taxFin += tf; deposit -= tf;
@@ -172,11 +196,13 @@
     var move = CLASS_ORDER[finalClass] - CLASS_ORDER[startClass];
 
     return {
-      input: { spoon: spoon, scenario: scenario, strategy: strategy, income: income, living: living,
+      input: { spoon: spoon, scenario: scenario, strategy: strategy, compareMode: compareMode,
+        income: income, living: living,
         weights: { house: wHouse, stock: wStock, deposit: wDep }, taxOn: taxOn },
       params: { rM: rM, rD: rD, r0: r0, stressRate: stressRate,
         rH: st.returns[scenario].house, rS: st.returns[scenario].stock,
-        dy: st.dividend_yield, baseRate: sc.base_rate, dsrCap: st.dsr_cap, stressAdd: st.stress_add },
+        dy: effSt.dividend_yield, baseRate: sc.base_rate, dsrCap: effSt.dsr_cap, stressAdd: effSt.stress_add,
+        stressLabel: effSt.stress_label, taxIsa: effSt.tax_isa, taxRegime: effSt.tax_regime, compareMode: compareMode },
       price0: price0, down0: down0, loan0: loan0, acqTax: taxAcq, pay0: pay0,
       payRatio0: income > 0 ? pay0 / income * 100 : 0,
       cashZeroYear: cashZeroMonth ? Math.floor((cashZeroMonth - 1) / 12) + 1 : null,
@@ -194,6 +220,7 @@
 
   root.SpoonModel = {
     simulate: simulate,
+    strategyEffective: strategyEffective,
     annuity: annuity,
     acquisitionRate: acquisitionRate,
     classOf: classOf,
