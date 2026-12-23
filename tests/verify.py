@@ -195,6 +195,7 @@ def main():
         st, img = http_get(urllib.parse.urljoin(base + "/", "assets/og/default.png")) if base.startswith("http") else (0, b"")
         check("pc.home.og_image_1200x630", st == 200 and png_dims(img) == (1200, 630), {"status": st, "dims": png_dims(img)})
         shot(page, "01_home.png")
+        shot(page, "pr_01_home.png")
 
         # ---- B. 기본 결과 (동수저 · 보합 · AI 1위만)
         exp = simulate(P, "bronze", "flat", "ai")
@@ -206,6 +207,26 @@ def main():
         check("pc.default.reasons", page.locator("#reasons li").count() == 5, page.locator("#reasons li").count())
         check("pc.default.chart_svg", page.locator("#chart path").count() >= 3)
         check("pc.default.cashzero_shown", "현금고갈 2년 차" in page.inner_text("#result-root") and "강제매각 4년 차" in page.inner_text("#result-root"))
+
+        # ---- B2. v1.1: 결과 가까이의 가정·비교 조건·FAQ·스냅샷 안내
+        strip_txt = page.inner_text("#assumption-strip")
+        check("pc.v11.assumption_strip", "부동산 4.00%" in strip_txt and "주식 5.50%" in strip_txt and "물가 2.40%" in strip_txt and "강제매각 시가 85%" in strip_txt and "DSR 40%" in strip_txt, strip_txt)
+        check("pc.v11.assumption_strip_visible_in_head", page.locator(".result-head #assumption-strip").is_visible())
+        ass_txt = page.inner_text("#assumptions")
+        check("pc.v11.assumptions_table", page.locator("#assumptions tbody tr").count() == 12 and "소수점 ETF" in ass_txt and "시가의 85% (15% 할인)" in ass_txt and "물가상승률" in ass_txt, page.locator("#assumptions tbody tr").count())
+        cc_txt = page.inner_text("#compare-conds")
+        check("pc.v11.compare_conditions", page.locator("#compare-conds .cond-same").count() == 5 and page.locator("#compare-conds .cond-diff").count() == 6 and "70 / 25 / 5%" in cc_txt and "40 / 35 / 25%" in cc_txt and "+0.75%p (지방 비규제)" in cc_txt and "+3.00%p (수도권·규제)" in cc_txt, cc_txt[:120])
+        check("pc.v11.compare_line_wording", "입력 조건은 같고 전략 가정만" in page.inner_text("#compare-line"))
+        inp_pair = page.evaluate("() => [window.__spoonLast.cur.input, window.__spoonLast.other.input]")
+        ci0, oi0 = inp_pair[0], inp_pair[1]
+        same_in = all(ci0[k] == oi0[k] for k in ("spoon", "scenario", "income", "living", "taxOn"))
+        check("pc.v11.compare_same_inputs", same_in and ci0["weights"] != oi0["weights"], {"cur": ci0, "other": oi0})
+        check("pc.v11.faq_8", page.locator("details.faq").count() == 8, page.locator("details.faq").count())
+        faq_txt = page.text_content("#faq") or ""
+        check("pc.v11.faq_numbers", "7억 669만 원" in faq_txt and "4억 1,607만 원" in faq_txt and "2억 9,062만 원 앞섭니다" in faq_txt and "33.6%" in faq_txt and "602.3만 원 많습니다" in faq_txt and "원로" not in faq_txt)
+        sb_txt = page.inner_text("#source-banner")
+        check("pc.v11.source_banner", "실시간 API 아님" in sb_txt and "genrank-public-web" in sb_txt and "genrank-api-v2" in sb_txt and "GENRANK_API_KEY" in sb_txt)
+        check("pc.v11.desktop_sticky_hidden", not page.locator("#mobile-sticky").is_visible())
         page.locator("#sim").scroll_into_view_if_needed()
         page.wait_for_timeout(150)
         shot(page, "02_sim_bronze.png")
@@ -364,6 +385,23 @@ def main():
             dims = png_dims(data)
             check("pc.card.png_1080x1350", dims == (1080, 1350) and len(data) > 30000, {"dims": dims, "size": len(data), "name": dl.suggested_filename})
             report["data"]["card"] = {"name": dl.suggested_filename, "size": len(data), "dims": dims}
+            meta = page.evaluate("() => window.__spoonCardMeta || null")
+            req_disc = "투자 권유 아님 · 교육용 비교 시뮬레이션 · 수익률/금리는 가정치 · 출처: GenRank.com + 공식 발표"
+            check("pc.v11.card_disclaimer_meta", bool(meta) and meta.get("disclaimer") == req_disc, meta)
+            with open(os.path.join(OUT, "pr_03_share_card.png"), "wb") as f:
+                f.write(data)
+            report["screens"].append("pr_03_share_card.png")
+            try:
+                from PIL import Image
+                im = Image.open(card_path)
+                im.crop((0, 1220, 1080, 1350)).save(os.path.join(OUT, "pr_03_share_card_footer.png"))
+                report["screens"].append("pr_03_share_card_footer.png")
+                # 면책 영역에 잉크(굵은 벽돌색) 픽셀이 실제로 찍혔는지 확인
+                raw = im.convert("RGB").crop((60, 1270, 1020, 1315)).tobytes()
+                dark = sum(1 for i in range(0, len(raw), 3) if raw[i] < 200 and (raw[i] - raw[i + 2]) > 40)
+                check("pc.v11.card_disclaimer_pixels", dark > 1500, dark)
+            except Exception as e:  # noqa
+                check("pc.v11.card_disclaimer_pixels", False, str(e)[:160])
         except Exception as e:  # noqa
             check("pc.card.png_1080x1350", False, str(e)[:200])
 
@@ -516,6 +554,27 @@ def main():
         check("m.chart_visible", mp.locator("#chart").is_visible())
         mp.screenshot(path=os.path.join(OUT, "04c_mobile_gold_div.png"), full_page=False)
         report["screens"].append("04c_mobile_gold_div.png")
+        # ---- v1.1 모바일 하단 고정 미니 결과 바
+        sb = mp.locator("#mobile-sticky").bounding_box() or {}
+        check("m.sticky.visible_at_top", mp.locator("#mobile-sticky").is_visible() and sb.get("height", 0) <= 90 and abs((sb.get("y", 0) + sb.get("height", 0)) - 844) <= 2, sb)
+        check("m.sticky.within_viewport", mp.evaluate("() => { const r = document.getElementById('mobile-sticky').getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 0.5; }"))
+        pb = mp.evaluate("parseFloat(getComputedStyle(document.body).paddingBottom) || 0")
+        check("m.sticky.body_padding", pb >= 54, pb)
+        exp_gud = simulate(P, "gold", "up", "div")
+        st1 = mp.inner_text("#mobile-sticky")
+        check("m.sticky.values_update", won(exp_gud["netWorth"]) in st1 and "금수저 → 금수저" in st1 and "제자리" in st1 and "AI 1위만 대비" in st1, st1)
+        check("m.sticky.no_overflow", overflow(mp)["x"] <= 0, overflow(mp))
+        mp.evaluate("() => window.scrollTo(0, 0)")
+        mp.wait_for_timeout(100)
+        y_before = mp.evaluate("window.scrollY")
+        mp.tap("#mobile-sticky")
+        mp.wait_for_timeout(800)
+        after = mp.evaluate("() => { const r = document.getElementById('result-root').getBoundingClientRect(); return {top: r.top, y: window.scrollY}; }")
+        check("m.sticky.tap_scrolls_to_result", after["y"] > y_before + 100 and -10 <= after["top"] <= 150, {"y_before": y_before, "after": after})
+        mp.evaluate("() => window.scrollTo(0, document.getElementById('sim').offsetTop - 8)")
+        mp.wait_for_timeout(200)
+        mp.screenshot(path=os.path.join(OUT, "pr_02_mobile_sticky.png"), full_page=False)
+        report["screens"].append("pr_02_mobile_sticky.png")
         # 모바일에서도 SEO 페이지 넘침 없음
         mp.goto(base + "/category/places-realestate/", wait_until="networkidle")
         check("m.category_overflow", overflow(mp)["x"] <= 0, overflow(mp))

@@ -15,9 +15,10 @@
     return principal * r * pow / (pow - 1);
   }
 
+  // 지방세법 제11조: 6억 이하 1% / 6억 초과 9억 이하 (가액 × 2 ÷ 3억 − 3)% / 9억 초과 3%
   function acquisitionRate(price, tax) {
     if (price <= tax.acq_mid_low) return tax.acq_rate_low;
-    if (price <= tax.acq_mid_high) return (price * 2 / tax.acq_mid_high - 3) / 100;
+    if (price <= tax.acq_mid_high) return (price * 2 / tax.acq_mid_divisor - 3) / 100;
     return tax.acq_rate_high;
   }
 
