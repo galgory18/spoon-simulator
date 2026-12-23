@@ -6,7 +6,7 @@
 - 수저별 리포트: `/spoon/bronze/` · `/spoon/silver/` · `/spoon/gold/`
 - 금리 시나리오: `/scenario/down/` · `/scenario/flat/` · `/scenario/up/`
 - GenRank 지수별 리포트: `/category/{key}/` (16장)
-- 장르: 교육용 비교 시뮬레이션 (설치 없음 · 무료 · 서버 호출 없음 · 정적 정적 사이트)
+- 장르: 교육용 비교 시뮬레이션 (설치 없음 · 무료 · 서버 호출 없음 · 정적 사이트)
 - 데이터 출처: **GenRank.com 공개 지수** (측정 주 2026-52 · 2026-12-20 에디션)
 - 출품: **GenRank 개발·영상 공모전 2027 — 개발 트랙** 후보작 (GenRank.com과 무관한 별도 제작물)
 
@@ -95,7 +95,7 @@ python3 tests/verify.py --base https://galgory18.github.io/spoon-simulator   # �
 
 ---
 
-## 3. 계산 공식 · 출처 · 가면
+## 3. 계산 공식 · 출처 · 가정
 
 모든 숫자는 `data/model_params.json` 하나에 있고, 브라우저(`assets/js/model.js`)와 정적 빌드(`scripts/spoon_model.py`)가 **같은 규칙**으로 계산합니다.
 
