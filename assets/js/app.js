@@ -738,8 +738,14 @@
   function fmtBuilt() {
     try {
       var d = new Date(D.meta.generated_at);
-      var s = d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
-      return s.replace(/\./g, "-").replace(/\s/g, " ").slice(0, 16);
+      var parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Seoul",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false
+      }).formatToParts(d);
+      var m = {};
+      parts.forEach(function (p) { m[p.type] = p.value; });
+      return m.year + "-" + m.month + "-" + m.day + " " + m.hour + ":" + m.minute;
     } catch (e) { return (D.meta.generated_at || "").slice(0, 16).replace("T", " "); }
   }
 

@@ -179,11 +179,12 @@ section.block .lead { font-size: 15.5px; color: var(--ink-2); max-width: 860px; 
 
 /* AI 1위 자산 */
 .targets { border-top: 1px solid var(--ink); margin-top: 14px; }
-.target-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; grid-template-areas: "kind name score" "kind meta meta"; gap: 2px 18px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.target-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; grid-template-areas: "kind name score" "kind meta meta" "kind trade trade"; gap: 2px 18px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--rule); }
 .target-row .kind { grid-area: kind; align-self: start; padding-top: 6px; }
 .target-row .name { grid-area: name; }
 .target-row .score { grid-area: score; }
-.target-row .meta { grid-area: meta; }
+.target-row .meta { grid-area: meta; line-height: 1.55; }
+.target-row .trade-meta { grid-area: trade; margin-top: 4px; line-height: 1.55; }
 .target-row .kind { font-size: 11.5px; letter-spacing: 0.12em; color: var(--muted); }
 .target-row .name { font-family: var(--serif); font-size: 22px; line-height: 1.3; }
 .target-row .name small { font-family: var(--sans); font-size: 12px; color: var(--muted); letter-spacing: 0; margin-left: 8px; }
@@ -293,7 +294,7 @@ footer.site .disc { color: var(--muted); max-width: 760px; margin-top: 8px; }
 .trade-no, .trade-yes { display: inline-block; font-size: 11px; padding: 1px 6px; border: 1px solid currentColor; white-space: nowrap; }
 .trade-no { color: var(--brick); }
 .trade-yes { color: var(--green); }
-.target-row .trade-meta { margin-top: 3px; color: var(--ink-2); }
+.target-row .trade-meta { grid-area: trade; margin-top: 4px; color: var(--ink-2); line-height: 1.55; }
 .trade-callout { border-left: 3px solid var(--ink); padding-left: 10px; }
 
 /* ---------- 모바일 하단 고정 미니 결과 바 ---------- */
@@ -339,7 +340,7 @@ footer.site .disc { color: var(--muted); max-width: 760px; margin-top: 8px; }
   .kpi:nth-child(2n) { border-right: 0; }
   .kpi:nth-child(-n+2) { border-bottom: 1px solid var(--rule); }
   .index-table { columns: 1; }
-  .target-row { grid-template-columns: 1fr auto; grid-template-areas: "kind kind" "name score" "meta meta"; }
+  .target-row { grid-template-columns: 1fr auto; grid-template-areas: "kind kind" "name score" "meta meta" "trade trade"; }
   .target-row .kind { padding-top: 0; }
   .headline { margin-top: 22px; }
   .masthead-meta { display: none; }
