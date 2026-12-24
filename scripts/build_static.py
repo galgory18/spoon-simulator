@@ -32,6 +32,7 @@ from spoon_model import load_params, simulate  # noqa: E402
 SNAP_PATH = os.path.join(ROOT, "data", "snapshot.json")
 PARAMS_PATH = os.path.join(ROOT, "data", "model_params.json")
 FACTS_PATH = os.path.join(ROOT, "data", "facts.json")
+INSIGHTS_PATH = os.path.join(ROOT, "data", "insights.json")
 KST = datetime.timezone(datetime.timedelta(hours=9))
 NOW = datetime.datetime.now(KST)
 SITE_NAME = "수저 시뮬레이터"
@@ -114,6 +115,33 @@ def nice_ceil(v):
 # --------------------------------------------------------------------------
 # 공용 조각
 # --------------------------------------------------------------------------
+def load_insights():
+    if not os.path.exists(INSIGHTS_PATH):
+        raise SystemExit("data/insights.json 이 없습니다. 먼저 `python3 scripts/build_insights.py` 를 실행하세요.")
+    with open(INSIGHTS_PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def insight_card_html(fact, extra_class=""):
+    """insights.json 사실 카드 1장 — 배지·분자/분모·기준일·산출 근거·GenRank 원문 링크."""
+    basis = "".join("<li><b>%s</b> %s</li>" % (esc(b["label"]), esc(b["value"])) for b in fact.get("basis", []))
+    links = "".join(
+        '<a href="%s" target="_blank" rel="noopener">%s ↗</a>' % (esc(lk["url"]), esc(lk["label"]))
+        for lk in fact.get("links", [])[:2]
+    )
+    return """<article class="insight-card %s" data-insight-id="%s">
+  <div class="ic-top"><span class="ic-badge">%s</span><span class="ic-badge-label">%s</span></div>
+  <h3 class="ic-title">%s</h3>
+  <p class="ic-short">%s</p>
+  <div class="ic-meta"><span class="ic-asof">기준일 %s</span><span class="ic-denom"><b>분모</b> %s</span></div>
+  <details class="ic-more"><summary>산출 근거 %d개 보기</summary><ul class="ic-basis">%s</ul><p class="ic-how">%s</p></details>
+  <div class="ic-links">%s</div>
+</article>""" % (
+        esc(extra_class), esc(fact["id"]), esc(fact["badge"]), esc(fact["badge_label"]),
+        esc(fact["title"]), esc(fact["short"]), esc(fact["as_of"]), esc(fact["denominator"]),
+        len(fact.get("basis", [])), basis, esc(fact.get("detail", "")), links)
+
+
 def favicon():
     svg = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
            "<rect width='32' height='32' fill='%2314181F'/>"
@@ -703,8 +731,10 @@ def faq_pairs(S, P):
     return qa
 
 
-def build_index(S, P, F, site_url):
+def build_index(S, P, F, site_url, I=None):
     ko = S["langs"]["ko"]
+    if I is None:
+        I = load_insights()
     cats = ko["categories"]
     week, edition = ko["week"], ko["edition"]
     default = dict(spoon="bronze", scenario="flat", strategy="ai", income=None, living=P["living_default"],
@@ -839,10 +869,10 @@ def build_index(S, P, F, site_url):
             {"@type": "WebApplication", "name": SITE_NAME, "url": site_url + "/", "applicationCategory": "FinanceApplication",
              "operatingSystem": "Web", "browserRequirements": "JavaScript", "isAccessibleForFree": True,
              "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"},
-             "description": "금·은·동수저로 출발해 AI가 1위로 추천한 동네·기업만 10년 따라 샀을 때와, 취득세·스트레스 DSR·금리 변동을 직접 계산해 분산했을 때의 순자산을 비교하는 교육용 시뮬레이터.",
-             "featureList": ["10년 순자산 궤적 비교", "DSR·취득세·금리 시나리오 계산", "결과 카드(1080×1350 PNG) 저장", "조건 공유 URL"]},
+             "description": "금·은·동수저로 출발해 AI가 1위로 추천한 동네·기업만 10년 따라 샀을 때와, 취득세·스트레스 DSR·금리 변동을 직접 계산해 분산했을 때의 순자산을 비교하는 교육용 시뮬레이터. 10년 턴제 「AI 1위 추리 서바이벌」과 GenRank 스냅샷 교차분석 사실 카드 포함.",
+             "featureList": ["10년 턴제 AI 1위 추리 서바이벌 게임", "타이밍 방어 액션(건너뛰기 가능)", "GenRank 스냅샷에서 코드로 뽑은 새 사실 카드", "10년 순자산 궤적 비교 계산기", "DSR·취득세·금리 시나리오 계산", "결과 카드(1080×1350 PNG) 저장", "주간 시드 대전 링크"]},
             {"@type": "Dataset", "name": "수저 시뮬레이터 — GenRank.com 공개 지수 스냅샷 (측정 주 %s)" % week,
-             "description": "GenRank.com 공개 지수 16곳의 상위 10개 브랜드·점수·질문과 측정 주. 측정 주 %s · %s 에디션." % (week, edition),
+             "description": "GenRank.com 공개 지수 16곳의 상위 10개 브랜드·점수·전주 순위·질문과 측정 주, 그리고 스냅샷에서 계산한 교차분석 사실 %d장. 스냅샷 기준일 %s · %s 에디션." % (len(I.get("facts", [])), week, edition),
              "temporalCoverage": week, "dateModified": S["meta"].get("generated_at", ""),
              "isBasedOn": GENRANK + "/ko-kr", "license": "https://www.genrank.com/methodology",
              "creator": {"@type": "Organization", "name": SITE_NAME}},
@@ -908,24 +938,25 @@ def build_index(S, P, F, site_url):
     )
 
     if src_is_api:
-        data_sub_text = "GenRank API v2 자동 갱신 스냅샷 · 실시간 API 아님 · 측정 주 %s · %s 에디션 · 생성 %s KST" % (
+        data_sub_text = "GenRank API v2 스냅샷 · 실시간 API 아님 · 스냅샷 기준일 %s · %s 에디션 · 생성 %s KST" % (
             esc(week), esc(edition), NOW.strftime('%Y-%m-%d %H:%M'))
-        src_block4 = f"""<div class="subhead"><h3>④ GenRank 데이터 — GenRank API v2 스냅샷을 주간 워크플로가 자동 갱신합니다</h3><span class="aside">실시간 API 아님</span></div>
+        src_block4 = f"""<div class="subhead"><h3>④ GenRank 데이터 — GenRank API v2 스냅샷 (스냅샷 기준일 {esc(week)})</h3><span class="aside">실시간 API 아님 · 자동 주간 갱신 보류</span></div>
     <div class="two-col">
       <div class="note-box" id="source-now">
         <h4>지금 배포된 데이터 (GenRank API v2 스냅샷)</h4>
         <ul>
           <li><b>meta.source: {esc(meta_source)}</b> — {esc(src_label)} · API 호출 {esc(S['meta'].get('api_calls', '—'))}회</li>
-          <li>측정 주 <b>{esc(week)}</b> · <b>{esc(edition)}</b> 에디션 · 생성 {NOW.strftime('%Y-%m-%d %H:%M')} KST</li>
+          <li>스냅샷 기준일 <b>{esc(week)}</b> · <b>{esc(edition)}</b> 에디션 · 생성 {NOW.strftime('%Y-%m-%d %H:%M')} KST</li>
           <li>사이트는 정적 HTML·JS로만 동작하고 방문자의 브라우저에서 GenRank API를 호출하지 않습니다(외부 요청 0건).</li>
-          <li>따라서 화면의 순위·점수는 이 스냅샷 시점의 값이며 실시간 순위가 아닙니다.</li>
+          <li>따라서 화면의 순위·점수는 이 스냅샷 시점의 값이며 실시간 순위가 아닙니다. 기준일이 14일을 넘기면 화면에 오래된 데이터 안내 배너를 표시합니다.</li>
         </ul>
       </div>
       <div class="note-box" id="source-later">
-        <h4>다음 자동 갱신 (매주 월요일 06:00 KST)</h4>
+        <h4>다음 스냅샷 갱신 — 수동 (자동 주간 갱신은 현재 보류)</h4>
         <ul>
-          <li>저장소 Secret의 <code>GENRANK_API_KEY</code>로 <code>.github/workflows/update-genrank.yml</code>이 매주 월요일 06:00 KST(또는 Actions 탭의 Run workflow)에 실행됩니다.</li>
-          <li><code>scripts/fetch_genrank.py</code>가 GenRank API v2(<code>/api/v2/runs·categories·rankings·questions</code>)로 데이터를 받아 <code>data/snapshot.json</code>을 <b>meta.source: genrank-api-v2</b>로 교체하고 정적 페이지·OG를 다시 빌드해 커밋합니다.</li>
+          <li>현재 자동 주간 갱신(GitHub Actions 예약 실행)은 <b>보류 상태</b>입니다. “매주 월요일 자동 갱신”을 약속하지 않으며, 화면에는 항상 <b>스냅샷 기준일</b>을 표시합니다.</li>
+          <li>새 스냅샷은 저장소 Secret의 <code>GENRANK_API_KEY</code>를 넣고 Actions 탭에서 <code>.github/workflows/update-genrank.yml</code>을 <b>수동 Run workflow</b>로 실행하거나, 로컬에서 <code>python3 scripts/fetch_genrank.py</code>로 받습니다.</li>
+          <li><code>scripts/fetch_genrank.py</code>가 GenRank API v2(<code>/api/v2/runs·categories·rankings·questions</code>)로 데이터를 받아 <code>data/snapshot.json</code>을 <b>meta.source: genrank-api-v2</b>로 교체하고 <code>scripts/build_insights.py</code>·정적 페이지·OG를 다시 빌드해 커밋합니다.</li>
           <li>키는 Actions Secret의 환경변수로만 쓰이고 저장소·화면·로그에 남지 않습니다.</li>
           <li>키 없이 공개 지수 페이지에서 오프라인 시드를 다시 만들려면 <code>scripts/build_seed_snapshot.py</code>를 씁니다(meta.source: genrank-public-web · 오프라인 스냅샷).</li>
         </ul>
@@ -946,15 +977,118 @@ def build_index(S, P, F, site_url):
         </ul>
       </div>
       <div class="note-box" id="source-later">
-        <h4>GENRANK_API_KEY 연결 후 (자동 갱신)</h4>
+        <h4>GENRANK_API_KEY 연결 후 — 수동 Run workflow (자동 주간 갱신은 현재 보류)</h4>
         <ul>
-          <li>GitHub 저장소 Secret에 <code>GENRANK_API_KEY</code>를 등록하면 <code>.github/workflows/update-genrank.yml</code>이 매주 월요일 06:00 KST(또는 Actions 탭의 Run workflow)에 실행됩니다.</li>
+          <li>현재 자동 주간 갱신은 보류 상태이며, “매주 월요일 자동 갱신”을 약속하지 않습니다. 화면에는 항상 스냅샷 기준일을 표시합니다.</li>
+          <li>GitHub 저장소 Secret에 <code>GENRANK_API_KEY</code>를 등록하면 <code>.github/workflows/update-genrank.yml</code>을 Actions 탭의 <b>수동 Run workflow</b>로 실행할 수 있습니다.</li>
           <li><code>scripts/fetch_genrank.py</code>가 GenRank API v2(<code>/api/v2/runs·categories·rankings·questions</code>)로 데이터를 받아 <code>data/snapshot.json</code>을 <b>meta.source: genrank-api-v2</b>로 교체하고 정적 페이지·OG를 다시 빌드해 커밋합니다.</li>
           <li>키는 Actions Secret의 환경변수로만 쓰이고 저장소·화면·로그에 남지 않습니다.</li>
           <li>실행 1회 후 <code>data/snapshot.json</code>의 <code>meta.source</code>가 <code>genrank-api-v2</code>로 바뀌었는지로 확인합니다.</li>
         </ul>
       </div>
     </div>"""
+
+    # ------------------------------------------------------------------ v2: 첫 화면 · 인사이트 · 게임
+    facts_sorted = sorted(I.get("facts", []), key=lambda x: x.get("slot", 99))
+    main_facts = facts_sorted[:3]
+    extra_facts = facts_sorted[3:]
+    insight_cards = "".join(insight_card_html(f, "insight-main") for f in main_facts)
+    if extra_facts:
+        extra_cards = "".join(insight_card_html(f, "insight-extra") for f in extra_facts)
+        extra_wrap = ('<details class="insight-extra-wrap" id="insight-extra"><summary>4번째 사실 — %s</summary><div class="insight-grid extra">%s</div></details>'
+                      % (esc(extra_facts[0]["title"]), extra_cards))
+    else:
+        extra_wrap = ""
+    seed_week = week
+    goals = [("jeonse", "전세 탈출", "2억"), ("home", "내 집", "5억"), ("retire", "노후 자산", "8억")]
+    goal_btns = "".join(
+        '<button type="button" class="seg-btn game-goal" data-goal="%s" aria-pressed="%s">%s <small>%s</small></button>'
+        % (gid, "true" if gi == 0 else "false", label, target)
+        for gi, (gid, label, target) in enumerate(goals))
+    gsp_btns = "".join(
+        '<button type="button" class="seg-btn game-spoon" data-gspoon="%s" aria-pressed="%s">%s <small>%s</small></button>'
+        % (k, "true" if k == "bronze" else "false", P["spoons"][k]["name"], won(P["spoons"][k]["initial"]))
+        for k in ("bronze", "silver", "gold"))
+
+    hero_html = f"""<section class="hero" id="hero" aria-label="첫 화면">
+  <div class="stale-banner" id="stale-banner" hidden role="status"></div>
+  <div class="hero-meta">
+    <span class="week-badge" id="week-badge">주간 시드 · 스냅샷 기준일 {esc(week)}</span>
+    <span class="seed-badge" id="seed-badge">SEED {esc(seed_week)}</span>
+    <span class="best-badge" id="best-record">최고 기록 — 아직 없음</span>
+  </div>
+  <p class="duel-note" id="duel-note" hidden></p>
+  <h1 class="headline">전세 만기·첫 집·월급날 투자 직전, <span class="nw">AI 6곳이</span> 다 1위라는데 그대로 몰빵해도 될까?</h1>
+  <p class="deck">GenRank.com AI 추천 1위가 정말 안전한지, 10년 턴제 「AI 1위 추리 서바이벌」에서 <b>실제 지수·점수·전주 순위 변동·질문 수</b>로 추리하고 타이밍을 방어합니다. 설명 없이 1탭이면 시작합니다.</p>
+  <div class="byline">
+    <span><b>데이터</b> GenRank.com 공개 지수 · 스냅샷 기준일 {esc(week)} · {esc(edition)} 에디션 · <code>meta.source: {esc(meta_source)}</code></span>
+    <span><b>공식</b> 한국은행 기준금리 {r2(P['rates']['base_rate_now'])}%(2026-11-26) · 스트레스 DSR 3단계 · 지방세법 제11조 취득세율</span>
+    <span><b>확인일</b> {esc(F['as_of'])}</span>
+  </div>
+  <div class="disclaimer-strip" id="first-disclaimer">투자 권유 아님 · 교육용 시뮬레이션 — 수익률은 설명을 위한 가정이며 미래를 예측하거나 성공·수익을 보장하지 않습니다.</div>
+  <div class="start-panel" id="start-panel" role="group" aria-label="1탭 시작">
+    <div class="start-row">
+      <div class="start-group">
+        <div class="overline">1) 출발 수저</div>
+        <div class="seg seg-3" role="group" aria-label="출발 수저">{gsp_btns}</div>
+      </div>
+      <div class="start-group">
+        <div class="overline">2) 목표</div>
+        <div class="seg seg-3" role="group" aria-label="목표">{goal_btns}</div>
+      </div>
+    </div>
+    <div class="start-cta">
+      <button type="button" class="btn-start-game" id="btn-start-game">🎮 10년 추리 서바이벌 시작</button>
+      <button type="button" class="btn-mode-switch" id="btn-calc-mode">📊 10년 계산기 모드</button>
+    </div>
+    <p class="revisit-line" id="revisit-line">🗓 <b>다시 오는 이유</b> — 이 페이지는 <b>스냅샷 기준일 {esc(week)}</b>의 <b>주간 함정 판독 시드</b>(<code>?seed={esc(seed_week)}</code>)로 동작합니다. 새 스냅샷이 반영되면 시드와 사건 순서가 바뀌고, 내 누적 기록·체크리스트는 이 브라우저(<code>localStorage</code>)에 남습니다. 기준일이 14일을 넘기면 오래된 데이터 안내를 표시하며, “매주 자동 갱신”을 약속하지 않습니다.</p>
+  </div>
+</section>"""
+
+    insights_html = f"""<section class="block insights" id="insights" aria-label="데이터에서 찾은 새 사실">
+  <div class="sec-head">
+    <div><div class="overline">GenRank 스냅샷에서 코드로 뽑은 새 사실</div><h2>AI 1위를 믿기 전에 — 한 주 사이에 벌어진 일</h2></div>
+    <span class="aside">기준일 {esc(week)} · 지어낸 숫자 0건 · <code>scripts/build_insights.py</code> 재현</span>
+  </div>
+  <div class="insight-grid" id="insight-grid">{insight_cards}</div>
+  {extra_wrap}
+</section>"""
+
+    game_html = f"""<section class="block game-block" id="game" hidden aria-label="AI 1위 추리 서바이벌">
+  <div class="game-topbar">
+    <div class="game-id"><span class="overline">AI 1위 추리 서바이벌</span><span class="game-seed" id="game-seed">SEED {esc(seed_week)}</span></div>
+    <div class="game-status">
+      <span class="gstat" id="game-year">1 / 10년차</span>
+      <span class="gstat gstat-asset" id="game-asset">—</span>
+      <span class="gstat gstat-class" id="game-class">동수저</span>
+      <span class="gstat gstat-combo" id="game-combo">콤보 0</span>
+      <button type="button" class="sound-toggle" id="btn-sound" aria-pressed="false">🔇 소리 꺼짐</button>
+      <button type="button" class="exit-game" id="btn-exit-game">그만두기</button>
+    </div>
+  </div>
+  <div class="game-distinction" id="game-distinction">※ 실제 데이터 사실(GenRank 스냅샷 {esc(week)})과 교육용 수익 연출(가정)을 구분합니다 — 판정은 실제 순위·점수·전주 변동·질문 수로 계산하고, 자산 증감·콤보 배율·타이밍 보너스는 설명을 위한 가정입니다.</div>
+  <div class="game-stage" id="game-stage"><div class="game-loading">게임을 준비하고 있습니다…</div></div>
+  <div class="game-fx" id="game-fx" aria-hidden="true"></div>
+  <div class="timing-modal" id="timing-modal" hidden role="dialog" aria-modal="true" aria-labelledby="timing-title">
+    <div class="timing-box">
+      <div class="overline" id="timing-kicker">돌발 연도 · 타이밍 방어</div>
+      <h3 id="timing-title">금리 쇼크</h3>
+      <p id="timing-desc"></p>
+      <div class="timing-gauge" id="timing-gauge" role="img" aria-label="타이밍 게이지">
+        <div class="tg-zone tg-good" id="tg-good"></div>
+        <div class="tg-zone tg-perfect" id="tg-perfect"></div>
+        <div class="tg-marker" id="tg-marker"></div>
+      </div>
+      <div class="timing-labels"><span>실패</span><span>GOOD</span><span>PERFECT</span><span>GOOD</span><span>실패</span></div>
+      <div class="timing-result" id="timing-result" aria-live="polite"></div>
+      <div class="timing-btns">
+        <button type="button" class="act primary" id="timing-hit">🛡 지금 방어! <small>(Space)</small></button>
+        <button type="button" class="act" id="timing-skip">건너뛰기</button>
+      </div>
+      <p class="timing-note">선택형 액션입니다 — 실패·무응답·건너뛰기여도 게임은 계속 진행됩니다.</p>
+    </div>
+  </div>
+</section>"""
 
     body = f"""
 <div class="statusbar">
@@ -966,16 +1100,15 @@ def build_index(S, P, F, site_url):
 </div>
 {page_masthead('', week, edition)}
 <main class="wrap">
-  <h1 class="headline">금·은·동수저로 출발해, AI가 1위로 추천한 동네·기업만 사면 10년 뒤 얼마 남을까?</h1>
-  <p class="deck">GenRank.com은 AI 서비스 6곳에 매주 묻습니다. <i>가장 살기 좋은 동네</i>, <i>주거래 은행</i>, <i>주식 계좌 만들 증권사</i>는 어디인지. 그 1위만 10년 따라 샀을 때와, 취득세·스트레스 DSR·금리 변동을 직접 계산해 분산했을 때의 순자산을 2026년에서 2036년까지 같은 규칙으로 나란히 굴려 봅니다.</p>
-  <div class="byline">
-    <span><b>데이터</b> GenRank.com 공개 지수 · 측정 주 {esc(week)} · {esc(edition)} 에디션 · <code>meta.source: {esc(meta_source)}</code></span>
-    <span><b>공식</b> 한국은행 기준금리 {r2(P['rates']['base_rate_now'])}%(2026-11-26) · 스트레스 DSR 3단계 · 지방세법 제11조 취득세율</span>
-    <span><b>확인일</b> {esc(F['as_of'])}</span>
-  </div>
-  <div class="disclaimer-strip">투자 권유 아님 · 교육용 비교 시뮬레이션 — 수익률과 금리는 설명을 위한 가정이며 미래를 예측하지 않습니다.</div>
-  {source_banner}
+{hero_html}
+{insights_html}
+{source_banner}
 
+<section class="calc-wrap" id="calc" aria-label="10년 계산기 모드">
+  <div class="calc-topbar">
+    <div><div class="overline">📊 10년 계산기 모드 · v1 계산기 보존</div><p class="calc-sub">수저·소득·생활비·금리 시나리오·투자 비중·세금을 직접 바꿔 10년 순자산을 나란히 계산합니다.</p></div>
+    <button type="button" class="btn-mode-switch" id="btn-game-mode">🎮 AI 1위 추리 서바이벌로 돌아가기</button>
+  </div>
   <section class="quickstart" aria-label="1탭 시작">
     <div class="qs-group">
       <div class="overline">1탭으로 바로 시작</div>
@@ -1056,6 +1189,9 @@ def build_index(S, P, F, site_url):
     <button type="button" class="act" id="btn-checklist">대출·세금 체크리스트 복사</button>
   </div>
   <div class="act-status" id="act-status"></div>
+</section>
+
+{game_html}
 
   <section class="block" id="ai-targets">
     <div class="overline">AI 6곳이 1위로 찍은 이름</div>
@@ -1156,17 +1292,19 @@ def build_index(S, P, F, site_url):
 </main>
 {sticky_html}
 <canvas id="share-canvas" width="1080" height="1350" hidden></canvas>
+<canvas id="game-share-canvas" width="1080" height="1350" hidden></canvas>
 <script src="assets/js/data.js"></script>
 <script src="assets/js/model.js"></script>
 <script src="assets/js/app.js"></script>
+<script src="assets/js/game.js"></script>
 """
-    title = "수저 시뮬레이터 — AI가 1위로 추천한 동네·기업만 사면 10년 뒤 얼마 남을까?"
-    desc = ("금·은·동수저(%s·%s·%s)로 출발해 AI가 1위로 추천한 동네·기업만 10년 따라 샀을 때와, "
-            "취득세·스트레스 DSR·금리 시나리오(%s/%s/%s%%)를 직접 계산해 분산했을 때의 순자산을 비교하는 무료 시뮬레이터. "
-            "GenRank.com 측정 주 %s · 투자 권유 아님." % (
-                won(P["spoons"]["bronze"]["initial"]), won(P["spoons"]["silver"]["initial"]), won(P["spoons"]["gold"]["initial"]),
-                r2(P["scenarios"]["down"]["base_rate"]), r2(P["scenarios"]["flat"]["base_rate"]), r2(P["scenarios"]["up"]["base_rate"]), week))
-    return head(title, desc, site_url + "/", site_url + "/assets/og/default.png", jsonld, "") + "\n<body>" + body + site_footer("", week, edition) + "\n</body>\n</html>\n"
+    title = "수저 시뮬레이터 — 전세 만기·첫 집 투자 직전, AI 1위라는데 몰빵해도 될까? | 10년 추리 서바이벌"
+    desc = ("전세 만기·첫 집·월급날 투자 직전, AI 6곳이 다 1위라는데 그대로 몰빵해도 될까? "
+            "GenRank 스냅샷(기준일 %s)의 실제 순위·점수·전주 변동으로 추리하는 10년 턴제 게임과 10년 계산기. "
+            "160개 순위 중 %s%%가 한 주 만에 바뀌었다는 새 사실 카드 포함. 금·은·동수저(%s·%s·%s) · 무료 · 투자 권유 아님." % (
+                week, I["facts"][0]["badge"],
+                won(P["spoons"]["bronze"]["initial"]), won(P["spoons"]["silver"]["initial"]), won(P["spoons"]["gold"]["initial"])))
+    return head(title, desc, site_url + "/", site_url + "/assets/og/default.png", jsonld, "") + "\n<body class=\"mode-game\">" + body + site_footer("", week, edition) + "\n</body>\n</html>\n"
 
 
 # --------------------------------------------------------------------------
@@ -1631,13 +1769,14 @@ def main():
     S = json.load(open(SNAP_PATH, encoding="utf-8"))
     P = json.load(open(PARAMS_PATH, encoding="utf-8"))
     F = json.load(open(FACTS_PATH, encoding="utf-8"))
+    I = load_insights()
     ko = S["langs"]["ko"]
 
     # data.js (브라우저용)
     data_js = "window.SPOON_DATA = %s;\n" % json.dumps({
         "meta": S["meta"], "week": ko["week"], "edition": ko["edition"], "weeks": ko["weeks"],
         "order": ko["order"], "categories": ko["categories"],
-        "params": P, "facts": F, "site_url": site_url, "built_at": NOW.isoformat(timespec="seconds"),
+        "params": P, "facts": F, "insights": I, "site_url": site_url, "built_at": NOW.isoformat(timespec="seconds"),
     }, ensure_ascii=False)
     os.makedirs(os.path.join(ROOT, "assets", "js"), exist_ok=True)
     with open(os.path.join(ROOT, "assets", "js", "data.js"), "w", encoding="utf-8") as f:
@@ -1645,7 +1784,7 @@ def main():
 
     # 홈
     with open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8") as f:
-        f.write(build_index(S, P, F, site_url))
+        f.write(build_index(S, P, F, site_url, I))
 
     pages = [""]
     for sp in ("bronze", "silver", "gold"):

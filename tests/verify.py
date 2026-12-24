@@ -172,16 +172,20 @@ def main():
         page.on("response", lambda r: report["failed_requests"].append({"tag": "pc", "url": r.url[:200], "status": r.status}) if r.status >= 400 else None)
 
         page.goto(base + "/index.html", wait_until="networkidle")
-        page.wait_for_timeout(150)
+        page.wait_for_timeout(200)
 
-        # ---- A. 홈 SEO / 첫 화면
+        # ---- A. 홈 SEO / 첫 화면 (v2: 게임 모드가 기본 — 계산기 모드로 전환해 v1 검증 계속)
         title = page.title()
         h1 = page.inner_text("h1")
         desc = page.get_attribute('meta[name="description"]', "content") or ""
         canon = page.get_attribute('link[rel="canonical"]', "href") or ""
         ogimg = page.get_attribute('meta[property="og:image"]', "content") or ""
-        check("pc.home.title", "수저 시뮬레이터" in title and "AI가 1위" in title, title)
-        check("pc.home.h1", "AI가 1위로 추천한 동네" in h1 and "10년" in h1, h1[:80])
+        check("pc.home.title", "수저 시뮬레이터" in title and "AI 1위" in title, title)
+        check("pc.home.h1", "전세 만기" in h1 and "AI 6곳" in h1 and "몰빵" in h1, h1[:80])
+        check("pc.home.v2_game_default", page.locator("#game").is_hidden() and page.locator("#hero").is_visible() and page.locator("#btn-start-game").is_visible() and page.locator("#insights .insight-card").count() == 4)
+        page.click("#btn-calc-mode")
+        page.wait_for_timeout(150)
+        check("pc.home.calc_mode_switch", page.locator("#calc").is_visible() and "mode=calc" in page.url, page.url)
         check("pc.home.meta_description", len(desc) >= 60 and "GenRank" in desc, desc[:120])
         check("pc.home.canonical", canon.startswith("http") and canon.rstrip("/").endswith("spoon-simulator"), canon)
         check("pc.home.og_image", ogimg.endswith("/assets/og/default.png"), ogimg)
@@ -570,6 +574,10 @@ def main():
             mp.wait_for_timeout(30)
             max_x = max(max_x, overflow(mp)["x"])
         check("m.overflow.0px_all", max_x <= 0, {"max_x": max_x, "height": sh})
+        # v2: 기본 게임 모드 → 계산기 모드로 전환해 v1 모바일 검증 계속
+        mp.tap("#btn-calc-mode")
+        mp.wait_for_timeout(200)
+        check("m.v2_calc_mode", mp.locator("#calc").is_visible(), mp.url)
         mp.evaluate("() => window.scrollTo(0, document.querySelector('#sim').offsetTop - 20)")
         mp.wait_for_timeout(60)
         shot(mp, "04b_mobile_sim.png")

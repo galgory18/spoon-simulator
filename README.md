@@ -1,19 +1,61 @@
-# 🥇 수저 시뮬레이터 (THE SPOON REPORT)
+# 🥇 수저 시뮬레이터 (THE SPOON REPORT) — v2 「AI 1위 추리 서바이벌」
 
-> **금·은·동수저로 출발해, AI가 1위로 추천한 동네·기업만 사면 10년 뒤 얼마 남을까?**
+> **전세 만기·첫 집·월급날 투자 직전, AI 6곳이 다 1위라는데 그대로 몰빵해도 될까?**
 
 - 라이브: **https://galgory18.github.io/spoon-simulator/**
 - 수저별 리포트: `/spoon/bronze/` · `/spoon/silver/` · `/spoon/gold/`
 - 금리 시나리오: `/scenario/down/` · `/scenario/flat/` · `/scenario/up/`
 - GenRank 지수별 리포트: `/category/{key}/` (16장)
-- 장르: 교육용 비교 시뮬레이션 (설치 없음 · 무료 · 서버 호출 없음 · 정적 사이트)
+- 장르: **10년 턴제 추리·타이밍 액션 게임 「AI 1위 추리 서바이벌」 + 10년 계산기** (설치 없음 · 무료 · 서버 호출 없음 · 정적 사이트)
 - 데이터: **GenRank API v2 스냅샷** (측정 주 2026-12-20 · 2026-12-20 에디션 · `meta.source: genrank-api-v2` · API 호출 34회 · 생성 2026-12-23T16:00:57+09:00 · **방문 시 실시간 API 아님**)
 - 출품: **GenRank 개발·영상 공모전 2027 — 개발 트랙** 후보작 (GenRank.com과 무관한 별도 제작물)
-- 버전: **v1.1 보완** — 뮤즈 리뷰(#211) 9건 반영(`fix/muse-review-v1.1`) + PR #1 추가 보완 2건(주식 버킷 거래 가능 여부·대체 매핑 / 비교 방식 토글·순수 비중 비교)
+- 버전: **v2 (70점+ 재설계)** — 코드로 뽑은 새 사실 카드(`data/insights.json`) · 첫 화면 Above the Fold 재설계 · 10년 추리 서바이벌(+20년 연장) · 엔딩 다음 행동 3종 · 주간 시드 대결/공유 카드 · 오류/빈 결과 Fallback · 정직한 신선도 표기. v1 계산기·정적 23페이지 구조는 그대로 보존(`body.mode-game` ↔ `body.mode-calc` 전환, `📊 10년 계산기 모드` 버튼)
 
-> ⚠️ **투자 권유 아님 · 교육용 비교 시뮬레이션.** 수익률과 금리는 설명을 위한 가정이며 미래를 예측하지 않습니다.
+> ⚠️ **투자 권유 아님 · 성공·수익 보장 아님 · 교육용 시뮬레이션.** 수익률과 금리는 설명을 위한 가정이며 미래를 예측하지 않습니다.
+> 게임의 판정(정답/보통/함정 회피/과열 추격)은 GenRank 스냅샷의 **실제 순위·점수·전주 순위 변동·질문 수**로 계산하고, **자산 증감·콤보 배율·타이밍 보너스·계급 승급은 교육용 수익 연출(가정)**입니다 — 화면에 항상 구분 표기합니다.
 > **교육용 대체 매핑 규칙 — 매수 추천 아님.** GenRank 1위 브랜드가 비상장이면 그대로 살 수 없으므로 아래 ‘주식 버킷 거래 가능 여부 · 대체 매핑 규칙’의 가정을 씁니다.
 > 세금·대출 한도는 간이 계산이므로 실제 계약 전 금융기관·세무 전문가의 확인이 필요합니다.
+
+---
+
+## 0-V2. v2 (70점+ 재설계) 요약 — 2026-12-24
+
+### 1) `data/insights.json` — 진짜 GenRank 데이터에서 코드로 뽑은 새 사실 (지어낸 숫자 0건)
+- `scripts/build_insights.py`가 `data/snapshot.json`만 계산해 `data/insights.json`을 만듭니다(`--check`로 재현 검증). 모든 카드에 **분모 · 기준일(2026-12-20) · 산출 근거 수치 · GenRank 원문 링크(`https://www.genrank.com/ko-kr/c/…`)**가 붙습니다.
+- 핵심 수치 4장(첫 화면 카드 3장 + 4번째 접기):
+  | # | 배지 | 사실 | 분모 |
+  |---|---|---|---|
+  | 1 | **53.8%** | 16개 지수 상위 10위 160칸 중 86칸이 지난주와 달라짐 — 상승 43 · 하락 43 · 유지 74, 1위 교체 2곳(세종시·카카오뱅크 모두 2→1위), 10위 밖→안 진입 5개, 최대 상승 Dothome(18→8위), 최대 하락 밍글스(6→9위) | 16개 지수 × 상위 10위 = 160칸(previous_rank 160건) |
+  | 2 | **×1.99** | 1위 독주 vs 1.1점 박빙 — 피트니스 스포애니 460.0점이 2위 짐박스(230.9점)의 1.99배, 동네·주거 지역은 세종시 77.4점 vs 신림 76.2점(1.1점 차, 1.5%) | 16개 지수 1위 ÷ 2위 (평균 ×1.21) |
+  | 3 | **25.2%** | AI 질문 123개 중 31개에 금리·수수료·가격·안전 같은 조건 단어 포함(금리·대출·이자 13, 수수료·요금·가격 17, 안전·걱정·신용 2, 세금 0) | 질문 목록 123개 (questions_count 합계 242개) |
+  | 4 | **22.7%** | 상위 10위 점수 합 중 1위 몫: 통신 KT 22.7% 최대 ~ 동네·주거 세종시 11.7% 최소, 1위÷10위 배율 영상 스트리밍 앱 7.9배, 4개 지수 동시 진입 KB국민은행·신한은행·하나은행 | 160개 점수 · 브랜드 수 합계 7,165개 |
+
+### 2) 첫 화면(Above the Fold) — 5초 안에 사용자 순간 + 새 사실
+- 헤드라인: **“전세 만기·첫 집·월급날 투자 직전, AI 6곳이 다 1위라는데 그대로 몰빵해도 될까?”**
+- 1탭 시작: 출발 수저(동/은/금) · 목표(전세 탈출 2억 / 내 집 5억 / 노후 자산 8억) → **`🎮 10년 추리 서바이벌 시작`** / **`📊 10년 계산기 모드`** 전환 버튼
+- 재방문 이유(정직): **스냅샷 기준일 2026-12-20 · 주간 함정 판독 시드(`?seed=2026-12-20`) · 내 누적 기록/체크리스트는 `localStorage`** · 기준일 14일 초과 시 **오래된 데이터 안내 배너**. 자동 주간 갱신은 현재 보류 상태이므로 “매주 자동 갱신”을 약속하지 않습니다.
+- 첫 화면 상단에 **insight 카드 3장**(+4번째 접기)과 가드레일(`투자 권유 아님 · 성공·수익을 보장하지 않습니다`) 배치. 정적 HTML에 그대로 박혀 있어 JS 없이도 읽힙니다.
+
+### 3) 「AI 1위 추리 서바이벌」 — 10년 턴제(+20년 연장)
+- 10턴 기본 · 턴당 1탭 · 전체 3분 이내. 매년 스냅샷의 **실제 지수 하나**가 사건 카드로 출제(시드로 순서 결정 — 같은 `?seed=`면 같은 순서).
+- 카드에는 1위 브랜드·점수·**전주→이번 주 순위**·2위와 격차·AI 질문 수/조건 질문 수와 GenRank 원문 링크. 선택지는 **진입 / 분산 / 관망** → 즉시 **실제 데이터 근거 + 판정(정답 / 보통 / 함정 회피 / 과열 추격)** 공개.
+- 함정(과열) 점수는 스냅샷 신호만으로 계산: 1위 교체 +3 · 1·2위 격차 30%↑ +2 · 상위 10위 안 3계단↑ 급등 +2 · 상위 10위 점수 합의 20%↑ 쏠림 +2 · 1위÷10위 4배↑ +1 · 조건 질문 40%↑ +1 → `trap(≥4) / caution(2~3) / stable(0~1)`.
+- **타이밍 방어(선택형)**: 3·6·9년차(연장 11턴 뒤 1회) 금리 쇼크·전세 만기·과열 조정 — 움직이는 게이지에서 `Space`/탭으로 `PERFECT(+6%) / GOOD(+3%) / MISS(−4%)`, **[건너뛰기]**·무응답 12초 자동 스킵·모달 바깥 클릭도 스킵 → **실패·무응답·건너뛰기여도 루프가 절대 막히지 않음**.
+- **게임성**: 연속 적중 콤보(×1.5/×2) · 계급 승급(동수저→은수저→금수저→다이아 / 위기) · 자산 카운트업 · 충격파 링/파티클/셰이크(CSS 경량) · Web Audio 합성 효과음(**기본 꺼짐** 토글).
+- **20년 연장**: 10년 엔딩 후 `[20년까지 연장 (추가 2선택 + 20년 결산)]` — 같은 루프 2턴 재사용 + 20년 결산(그래프 13점).
+- 화면 문구: **“※ 실제 데이터 사실(GenRank 스냅샷 2026-12-20)과 교육용 수익 연출(가정)을 구분합니다.”**
+
+### 4) 엔딩 성적표 + 실제 다음 행동 3종
+- 성적표: 등급(계급) · 최종 자산 · 적중률 · 최대 콤보 · 종합 점수(= 최종 자산 만 원 환산 + 적중 100점/회 + 최대 콤보 50점/연속) · 연도별 그래프 · 선택 기록.
+- ① **내 위험·함정 체크리스트** — 이번 게임에서 만난 지수·과열 신호 기반, 체크 상태 `localStorage` 유지 + 텍스트 복사.
+- ② **GenRank 원문·검증 링크** — 이번 게임 지수(`/ko-kr/c/…`)·브랜드(`/ko-kr/e/…`)만 연결(외부 법령 링크는 넣지 않음).
+- ③ **주간 시드 친구 대결 링크 복사**(`?seed=2026-12-20&duel=1`) + **1080×1350 공유 카드 저장**(등급·최종 자산·적중률·최대 콤보·점수·시드·스냅샷 기준일, 하단 고정 **“투자 권유 아님 · 출처: GenRank.com”**).
+- 엔딩에서 `document.title`·`og:title`·`og:description`을 성적 요약으로 갱신(OG 미리보기 메타 점검).
+
+### 5) 안정성 · GenRank 연결 · 문서
+- `assets/js/app.js`: `data/snapshot.json` fetch 검증 + **네트워크 오류 / 빈 결과(빈 rankings) / 느린 응답** 배너 + **[다시 시도]** + 내장 스냅샷(data.js) 폴백. 게임·계산기는 실패해도 계속 동작.
+- 모든 주요 화면(첫 화면 사실 카드 · 사건 카드 판정 · 엔딩 · 16개 지수 정적 페이지)에 실제 정규 `<a href="https://www.genrank.com/ko-kr/…" target="_blank" rel="noopener">` — 스냅샷 `href`에서만 생성(160개 브랜드 + 123개 질문 + 16개 지수 URL 1:1 검증).
+- `tests/verify_v2.py` 추가 — 위 전부 + 모바일 `390×844` 10년 완주 + 가로 넘침 0px·요소 겹침 0px²·콘솔 에러 0건. 스크린샷은 `v2_verification/`.
 
 ---
 
@@ -101,7 +143,9 @@ GenRank.com은 ChatGPT·네이버 AI 브리핑·Claude·Gemini·구글 AI 개요
 ```bash
 cd contests/spoon_simulator
 pip install pillow                       # OG 이미지(1200×630 PNG) 생성에만 필요
-python3 scripts/build_static.py          # 정적 23페이지 + data.js + sitemap + robots + OG 23장
+python3 scripts/build_insights.py        # data/snapshot.json → data/insights.json (새 사실 4장)
+python3 scripts/build_insights.py --check  # insights.json 재현 검증 (PASS/FAIL)
+python3 scripts/build_static.py          # 정적 23페이지 + data.js(insights 포함) + sitemap + robots + OG 23장
 python3 -m http.server 8000              # http://127.0.0.1:8000/index.html
 ```
 - 사이트 주소 바꾸기: `python3 scripts/build_static.py --site-url https://example.com/어디든`
@@ -120,26 +164,33 @@ python3 tests/verify_consistency.py
 python3 tests/verify_js_py.py
 
 # 3) 전체 e2e — PC 1366×768 · 모바일 390×844 · 상태 UI · SEO · 공유/카드/체크리스트 · 스티키 바
+#    (v2부터 홈은 게임 모드가 기본 — verify.py는 #btn-calc-mode로 계산기 모드 전환 후 v1 검증 계속)
 python3 tests/verify.py
 #    배포 후 실 URL 스모크:
 python3 tests/verify.py --base https://galgory18.github.io/spoon-simulator
+
+# 4) v2 확장 e2e — 첫 화면·사실 카드·추리 게임 10턴·타이밍·엔딩 다음 행동 3종·20년 연장·시드·fallback·모바일 완주
+#    스크린샷 v2_verification/, 보고서 v2_verification/report_v2.json
+python3 tests/verify_v2.py
 ```
 - `tests/verify.py` 스크린샷·`report.json`은 `screenshots/`에 저장됩니다. 콘솔 오류·페이지 오류·실패 요청이 0건이어야 PASS.
+- `tests/verify_v2.py`는 1280×800·390×844에서 **가로 넘침 0px · 요소 겹침 0px² · 콘솔 에러 0건**, 모바일 10년 완주, fetch abort/빈 rankings/지연 fallback, 14일 초과 오래된 데이터 배너, GenRank 정규 링크 전수(스냅샷 href와 1:1)를 검사합니다.
 - `tests/verify_js_py.py`는 `assets/js/model.js`를 브라우저에서 실행해 `scripts/spoon_model.py`와 48개 조합(기본 30 + 순수 비중 비교 18)의 순자산·세금·이자·대출·현금고갈/강제매각 연도·계급·연도별 순자산·취득세율을 비교합니다(허용 오차 0.5원).
 - `tests/verify_consistency.py` 주요 검사: ① 수익률 표 금리 = `model_params.json`(주담대 3.95/4.70/5.95 %) ② 시나리오 페이지 3장 금리·수익률 ③ 스트레스 DSR 가산 ④ FAQ 10문항 숫자 ↔ 모델 실행 결과 1:1 ⑤ FAQ ↔ JSON-LD 동일성 ⑥ 비교 조건 표의 동일 5 / 다름 6 변수 ⑦ 결과 화면 가정 표·한 줄 가정 ⑧ 스냅샷/API 구분 문구 ⑨ 모바일 스티키 바 마크업 ⑩ 공유 카드 면책 문구 ⑪ README 숫자 ⑫ 취득세 6~9억 구간 ⑬ `stock_tradeability` 매핑 표·직접 매수 불가 문구 0건·카테고리 3장 표기 ⑭ 비교 방식 토글·순수 비중 비교 모델 동일 조건.
 - 신규 테스트 assert(이번 v1.1에서 추가): 금리 표 일치, FAQ 숫자 일치, 비교 조건 동일성, 결과 화면 가정 표시, 모바일 sticky 바 존재/문구/넘침 0/탭 스크롤, 공유 카드 면책 메타·시각 검수.
 
 ### 2-3. 생성물
 ```
-index.html                               홈 + 인터랙티브 시뮬레이터 (기본 상태 미리 렌더)
+index.html                               홈 — v2 첫 화면 + 사실 카드(정적) + 게임/계산기(모드 전환) + v1 정적 섹션
 spoon/{bronze,silver,gold}/index.html    수저별 10년 리포트 (3장)
 category/{key}/index.html                GenRank 지수별 리포트 (16장)
 scenario/{down,flat,up}/index.html       금리 시나리오 리포트 (3장)
 404.html · sitemap.xml · robots.txt
-assets/css/style.css · assets/js/{data,model,app}.js · assets/og/*.png (23장, 1200×630)
-data/{snapshot.json, model_params.json, facts.json}
-scripts/{build_seed_snapshot, fetch_genrank, build_static, make_og, spoon_model}.py
-tests/{verify.py, verify_consistency.py, verify_js_py.py, mock_api.py}
+assets/css/style.css · assets/js/{data,model,app,game}.js · assets/og/*.png (23장, 1200×630)
+data/{snapshot.json, insights.json, model_params.json, facts.json}
+scripts/{build_insights, build_seed_snapshot, fetch_genrank, build_static, make_og, spoon_model}.py
+tests/{verify.py, verify_v2.py, verify_consistency.py, verify_js_py.py, mock_api.py}
+v2_verification/                         v2 스크린샷 7장 + report_v2.json + 샘플 공유 카드
 .github/workflows/update-genrank.yml
 ```
 
@@ -264,10 +315,11 @@ LTV·신용대출·전세대출·종합부동산세·다주택 중과·지역별
 | 8 | 부동산 중개업소 (`services-realestate-agents`) | 네이버 부동산 | 253.9 | 중개 1위 |
 | 9~16 | 외식 프랜차이즈 · 식당 · 음식 배달·밀키트 · 통신 · 여행 및 교통 · 피트니스 · 영상 스트리밍 앱 · 호스팅·클라우드·도메인 | — | — | 지수별 리포트 |
 
-### API v2 자동 갱신 (현재 이 방식으로 갱신됨 · `GENRANK_API_KEY`)
+### API v2 스냅샷 갱신 — 수동 (자동 주간 갱신은 현재 보류 · `GENRANK_API_KEY`)
 - GitHub 저장소 **Settings → Secrets and variables → Actions → New repository secret** 에 `GENRANK_API_KEY`를 등록합니다(이미 등록됨).
-- `.github/workflows/update-genrank.yml`이 **매주 월요일 06:00 KST(일 21:00 UTC)** 또는 **Actions 탭 → update-genrank-snapshot → Run workflow**(수동)로 실행됩니다.
-- `scripts/fetch_genrank.py`가 GenRank API v2(모두 GET, `Authorization: Bearer $GENRANK_API_KEY`)로 데이터를 받아 `data/snapshot.json`을 **`meta.source: genrank-api-v2`**로 교체하고 `build_static.py`를 실행해 정적 페이지·OG·`data.js`를 다시 빌드한 뒤 커밋·푸시합니다.
+- **현재 자동 주간 갱신(GitHub Actions 예약 실행)은 보류 상태입니다.** “매주 월요일 자동 갱신”을 약속하지 않으며, 화면에는 항상 **스냅샷 기준일**을 표시하고 14일을 넘기면 오래된 데이터 안내 배너를 띄웁니다.
+- 새 스냅샷은 **Actions 탭 → update-genrank-snapshot → Run workflow**(수동)로 실행하거나, 로컬에서 `python3 scripts/fetch_genrank.py`로 받습니다.
+- `scripts/fetch_genrank.py`가 GenRank API v2(모두 GET, `Authorization: Bearer $GENRANK_API_KEY`)로 데이터를 받아 `data/snapshot.json`을 **`meta.source: genrank-api-v2`**로 교체하고 `build_insights.py` → `build_static.py`를 실행해 `insights.json`·정적 페이지·OG·`data.js`를 다시 빌드한 뒤 커밋·푸시합니다.
 
 | 경로 | 용도 |
 |---|---|
@@ -277,14 +329,17 @@ LTV·신용대출·전세대출·종합부동산세·다주택 중과·지역별
 | `GET /api/v2/categories/{key}/questions?language=ko&limit=12` | 지수별 질문 목록 (현재 응답의 `top`은 빈 배열) |
 
 - 키는 오직 Actions Secret의 환경변수로만 쓰이고 저장소·클라이언트 코드·화면·로그 어디에도 남지 않습니다.
-- **확인 방법:** 실행 1회 후 `data/snapshot.json`의 `meta.source`가 `genrank-api-v2`인지, 홈 상단 상태바·안내 배너가 "GenRank API v2 자동 갱신 스냅샷"으로 바뀌었는지 봅니다.
+- **확인 방법:** 실행 1회 후 `data/snapshot.json`의 `meta.source`가 `genrank-api-v2`인지, `data/insights.json`의 `snapshot.week`·카드 수치가 새 스냅샷과 맞는지(`python3 scripts/build_insights.py --check`), 홈 상단 상태바가 새 “스냅샷 기준일”을 표시하는지 봅니다.
 - 수동으로 한 번 돌려 보기: Actions 탭 → `update-genrank-snapshot` → **Run workflow** → 완료 후 커밋 `data: refresh GenRank snapshot YYYY-MM-DD` 확인.
 
-### 스냅샷을 직접 갱신하는 방법
+### 스냅샷을 직접 갱신하는 방법 (전체 절차)
 ```bash
+# 0) 백업(로컬 git이 없을 때): v1 폴더를 통째로 복사해 두고 작업
 # (A) 공개 지수 페이지에서 오프라인 시드 재생성 (키 불필요)
 python3 scripts/build_seed_snapshot.py     # data/snapshot.json 갱신 (meta.source: genrank-public-web)
-python3 scripts/build_static.py            # 정적 페이지·data.js·OG 재빌드
+python3 scripts/build_insights.py          # data/insights.json 재계산 (새 사실 4장)
+python3 scripts/build_insights.py --check  # 재현 검증
+python3 scripts/build_static.py            # 정적 페이지·data.js(insights)·OG 재빌드
 
 # (B) API v2로 갱신 (키는 환경변수로만)
 export GENRANK_API_KEY=...                 # 로컬 테스트용, 커밋 금지
@@ -295,8 +350,9 @@ python3 tests/mock_api.py --port 8799 &
 GENRANK_API_KEY=local-test-key python3 scripts/fetch_genrank.py \
   --api-base http://127.0.0.1:8799/api/v2 --min-gap 0.05 --out /tmp/snap.json --no-build
 ```
-- `fetch_genrank.py`는 `--no-build` 없이 실행하면 `build_static.py`까지 자동 실행합니다.
-- `build_static.py`는 커밋 대상 파일(`data/snapshot.json`, `assets/js/data.js`, `index.html`, `spoon/`, `category/`, `scenario/`, `assets/og/`, `sitemap.xml`, `robots.txt`, `404.html`)을 다시 씁니다. 워크플로의 `git add -A …` 목록과 같습니다.
+- `fetch_genrank.py`는 `--no-build` 없이 실행하면 `build_insights.py`와 `build_static.py`까지 자동 실행합니다.
+- `build_static.py`는 커밋 대상 파일(`data/snapshot.json`, `data/insights.json`, `assets/js/data.js`, `index.html`, `spoon/`, `category/`, `scenario/`, `assets/og/`, `sitemap.xml`, `robots.txt`, `404.html`)을 다시 씁니다. 워크플로의 `git add -A …` 목록과 같습니다.
+- 새 스냅샷이 들어오면 기본 시드가 새 측정 주로 바뀌어 **주간 함정 판독 시드·사건 순서**가 갱신됩니다(이전 시드는 `?seed=2026-12-20`처럼 URL로 재현 가능).
 
 ---
 
@@ -317,9 +373,13 @@ GENRANK_API_KEY=local-test-key python3 scripts/fetch_genrank.py \
 - **경제지·증권 리포트 에디토리얼 톤**: 종이바탕 `#F7F4EE` · 딥 잉크 `#14181F` · 1px 헤어라인 룰 · 세리프 헤드라인(Noto Serif KR) + 산스 본문(Noto Sans KR) + `tabular-nums`.
 - **포인트는 단 2색**: 벽돌 `#B43A2F`(위험·이자·하락·AI 집중)와 딥그린 `#1F6E58`(수익·역전·분산).
 - 그라데이션·빛나는 유리 상자·컬러 카드 격자·이모지 아이콘 없음. 표(ledger)와 룰, 번호 매긴 문장으로 구성.
-- 반응형: PC 1366×768 2단(입력 318px + 결과), 모바일 390×844 1단 · 가로 넘침 0px.
-- 모바일(≤760px) **하단 고정 미니 결과 바**: 10년 뒤 순자산 · 계급 변화 · 비교 차이. 입력 변경 즉시 갱신, 탭하면 결과 섹션으로 스크롤, 본문 가림 방지를 위해 `body`에 하단 여백 62px.
-- 인쇄 스타일(`@media print`)과 `prefers-reduced-motion` 대응.
+- 반응형: PC 1280×800 / 1366×768 2단(입력 318px + 결과), 모바일 390×844 1단 · 가로 넘침 0px · 요소 겹침 0px².
+- **모바일(390×844) 레이아웃 설명 (v2)**:① 상태바(2~3줄) → ② 마스트헤드 → ③ 주간 시드/기준일/최고 기록 배지 → ④ 헤드라인(25px, “전세 만기·첫 집…”) → ⑤ 설명 1문단 → ⑥ 가드레일 스트립 → ⑦ 시작 패널: 출발 수저 3버튼 · 목표 3버튼(각 3열) → ⑧ `🎮 10년 추리 서바이벌 시작`(전체 폭 100%) · `📊 10년 계산기 모드`(전체 폭) → ⑨ 사실 카드 3장이 1열로 이어지고, 첫 화면(844px) 안에 시작 버튼까지 보임(byline은 640px 이하에서 숨김).
+  게임 중에는 `body.playing`으로 첫 화면·v1 정적 섹션을 숨기고, 상단 HUD(년차/자산/계급/콤보/소리/그만두기) → 사건 카드(사실 2×2 그리드) → 선택지 3열 버튼 → 공개(근거/가정 1열) → 엔딩(성적표 2×2·그래프·다음 행동 3장 1열) 순서로 흐릅니다. 타이밍 모달은 `inset:0` 고정 오버레이로 가로 넘침 없음. 계산기 모드에서만 하단 고정 미니 결과 바(760px 이하)가 다시 보입니다.
+- **v2 스크린샷 경로** (`v2_verification/`): `v2_01_desktop_home.png`(1280×800 첫 화면) · `v2_02_desktop_game_turn.png`(1년차 사건 카드) · `v2_03_desktop_timing_action.png`(타이밍 방어) · `v2_04_desktop_ending_actions.png`(엔딩 다음 행동 3종) · `v2_05_mobile_home.png` · `v2_06_mobile_game_turn.png` · `v2_07_error_fallback.png`(네트워크 오류 폴백) · `v2_08_mobile_ending.png` · `v2_ending_full.png` · `v2_share_card_sample.png` · `report_v2.json`
+- v1 계산기 스크린샷은 `screenshots/` (`01_home.png` 등 — v2부터 `verify.py`가 `#btn-calc-mode`로 전환한 뒤 스크린샷).
+- 모바일(≤760px)·계산기 모드에서 **하단 고정 미니 결과 바**: 10년 뒤 순자산 · 계급 변화 · 비교 차이. 입력 변경 즉시 갱신, 탭하면 결과 섹션으로 스크롤, 본문 가림 방지를 위해 `body`에 하단 여백 62px.
+- 인쇄 스타일(`@media print`)과 `prefers-reduced-motion` 대응(충격파·파티클·셰이크 애니메이션 끔).
 
 ---
 
@@ -334,29 +394,40 @@ spoon_simulator/
 ├── 404.html · sitemap.xml · robots.txt
 ├── assets/
 │   ├── css/style.css
-│   ├── js/data.js              # build_static이 주입: 스냅샷·파라미터·출처 (window.SPOON_DATA)
+│   ├── js/data.js              # build_static이 주입: 스냅샷·파라미터·출처·insights (window.SPOON_DATA)
 │   ├── js/model.js             # 시뮬레이션 엔진 (window.SpoonModel)
-│   ├── js/app.js               # UI·URL 상태·차트·공유 카드·체크리스트·상태 배너·모바일 스티키 바
+│   ├── js/app.js               # v1 계산기 UI·URL 상태·차트·공유 카드·체크리스트·배너·data/snapshot.json fetch 검증/폴백
+│   ├── js/game.js              # v2 「AI 1위 추리 서바이벌」: 시드 장면·판정·타이밍·콤보/승급·엔딩·체크리스트·공유 카드·localStorage
 │   └── og/*.png                # 1200×630 (23장)
 ├── data/
 │   ├── snapshot.json           # GenRank 스냅샷 (16개, 현재 meta.source: genrank-api-v2 · 키 없는 시드는 genrank-public-web)
+│   ├── insights.json           # build_insights.py 산출 — 새 사실 4장(분모·기준일·근거·GenRank 링크)
 │   ├── model_params.json       # 모든 계산 파라미터·가정 (단일 출처)
 │   └── facts.json              # 공식·출처·메모
 ├── scripts/
+│   ├── build_insights.py       # snapshot.json → insights.json (지어낸 수치 0건, --check 재현 검증)
 │   ├── build_seed_snapshot.py  # 공개 지수 → snapshot.json (오프라인 시드)
-│   ├── fetch_genrank.py        # GenRank API v2 → snapshot.json → 재빌드
+│   ├── fetch_genrank.py        # GenRank API v2 4경로 → snapshot.json → insights → 재빌드
 │   ├── spoon_model.py          # 파이썬 모델 (model.js와 같은 규칙)
-│   ├── build_static.py         # 정적 페이지·data.js·sitemap·robots·OG (FAQ·표 문자열 생성)
+│   ├── build_static.py         # 정적 페이지·data.js(insights)·sitemap·robots·OG (첫 화면·사실 카드·게임 껍데기·FAQ 문자열 생성)
 │   └── make_og.py              # OG 이미지 (PIL)
 ├── tests/
-│   ├── verify.py               # Playwright e2e (PC·모바일·상태 UI·SEO·스티키 바·카드)
+│   ├── verify.py               # Playwright e2e v1 (계산기 모드 전환 후 PC·모바일·상태 UI·SEO·스티키 바·카드)
+│   ├── verify_v2.py            # Playwright e2e v2 (첫 화면·사실 카드·게임 10턴·타이밍·엔딩 3종·20년·시드·fallback·링크·모바일 완주)
 │   ├── verify_consistency.py   # 금리 표·FAQ 숫자·비교 조건·가정·출처·면책 정합성 (브라우저 불필요)
 │   ├── verify_js_py.py         # JS↔Python 모델 48개 조합 자동 비교 (Playwright)
 │   └── mock_api.py             # GenRank API v2 로컬 mock
+├── v2_verification/            # v2 스크린샷 7장+ · report_v2.json
+├── submission/genrank_submit_draft_v2.md  # 재제출용 설명문 초안(2,000자)·AI 고지·영상 촬영 포인트
 ├── .github/workflows/update-genrank.yml
 ├── screenshots/ · deploy_verification/
 └── README.md
 ```
+
+### localStorage 키
+- `spoonGameV2`: `{ best: {score, asset, grade, seed, date, hits, maxCombo, mode}, plays?, sound: bool, checklist: {"<seed>:<itemId>": true} }`
+- 게임 중 오류·빈 데이터 시 `window.__spoonDataState` = `embedded | fetched | fallback-empty | fallback-error | fallback-slow`(테스트용 진단 값).
+- URL 파라미터: `?seed=<시드>`(사건 순서 고정) · `&duel=1`(친구 대결 안내) · `?mode=calc`(계산기 모드로 열기) · v1 계산기 쿼리(`spoon`, `scen`, `strat`, `income`, `living`, `wh`, `ws`, `wd`, `tax`, `cm`) · `?sim_state=error|empty|slow`(v1 상태 UI 시뮬레이션).
 
 ---
 
@@ -364,6 +435,7 @@ spoon_simulator/
 
 - 기획·코드·문안 작성에 생성형 AI 비서 **피클**을 사용했습니다. 데이터 선택·공식 확인·가정과 디자인 결정은 제작 과정에서 공개 자료로 검증했습니다.
 - 데이터와 화면에는 AI 심사위원에게 지시하는 문구를 넣지 않았습니다.
-- **투자 권유 아님 · 교육용 비교 시뮬레이션.** 수익률·금리·세액은 가정과 간이 계산이며, 실제 투자·대출·세무 결과와 다를 수 있습니다.
-- 공유 카드 하단 고정 문구: **“투자 권유 아님 · 교육용 비교 시뮬레이션 · 수익률/금리는 가정치 · 출처: GenRank.com + 공식 발표”**
+- **투자 권유 아님 · 성공·수익 보장 아님 · 교육용 시뮬레이션.** 수익률·금리·세액은 가정과 간이 계산이며, 실제 투자·대출·세무 결과와 다를 수 있습니다.
+- **게임 연출 가드레일**: 첫 화면 하단과 엔딩 화면 모두에 “투자 권유 아님 · 성공·수익 보장 아님 — 교육용 시뮬레이션 / 자산 증감·콤보 배율·타이밍 보너스·계급은 설명을 위한 가정이며 미래를 예측하지 않습니다” 고지를 노출합니다.
+- 공유 카드 하단 고정 문구: 계산기 카드 **“투자 권유 아님 · 교육용 비교 시뮬레이션 · 수익률/금리는 가정치 · 출처: GenRank.com + 공식 발표”**, 게임 카드 **“투자 권유 아님 · 출처: GenRank.com”**
 - GenRank.com의 데이터·상표는 각 소유자에게 있으며, 이 사이트는 GenRank.com과 별개로 제작된 공모전 출품작입니다.

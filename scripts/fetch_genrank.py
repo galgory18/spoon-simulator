@@ -241,6 +241,11 @@ def main():
 
     if not args.no_build:
         import subprocess
+        # 1) 새 스냅샷으로 교차분석 사실 카드 재생성 (data/insights.json)
+        rc_ins = subprocess.call([sys.executable, os.path.join(HERE, "build_insights.py")])
+        if rc_ins != 0:
+            log("build_insights.py failed with exit %d" % rc_ins)
+        # 2) 정적 페이지·data.js(insights 포함)·OG 재빌드
         rc = subprocess.call([sys.executable, os.path.join(HERE, "build_static.py"), "--site-url", args.site_url])
         if rc != 0:
             log("build_static.py failed with exit %d" % rc)

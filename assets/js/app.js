@@ -718,21 +718,105 @@
       b.classList.add("show", "info");
       b.innerHTML = '<span><b>빈 결과</b> — 이번 주 측정 결과가 비어 있어 직전 스냅샷(' + D.week + ")으로 계산합니다.</span><button type=\"button\" class=\"retry\" id=\"btn-retry\">다시 시도</button>";
       if (st) st.innerHTML = '<span class="dot" style="background:var(--gold)"></span>빈 결과';
+    } else if (kind === "data-empty") {
+      b.classList.add("show", "info");
+      b.innerHTML = '<span><b>빈 결과</b> — GenRank 스냅샷 응답의 rankings가 비어 있어 내장 스냅샷(측정 주 ' + esc(String(D.week)) + ")으로 계속합니다. 게임과 계산기는 그대로 동작합니다.</span><button type=\"button\" class=\"retry\" id=\"btn-retry\">다시 시도</button>";
+      if (st) st.innerHTML = '<span class="dot" style="background:var(--gold)"></span>빈 결과 · 내장 스냅샷 사용';
+    } else if (kind === "network") {
+      b.classList.add("show");
+      b.innerHTML = '<span><b>네트워크 오류</b> — GenRank 스냅샷(data/snapshot.json)을 불러오지 못해 내장 스냅샷(data.js · 측정 주 ' + esc(String(D.week)) + ")으로 계속합니다. 게임과 계산기는 그대로 동작합니다.</span><button type=\"button\" class=\"retry\" id=\"btn-retry\">다시 시도</button>";
+      if (st) st.innerHTML = '<span class="dot" style="background:var(--brick)"></span>네트워크 오류 · 내장 스냅샷 사용';
+      if (sub) sub.textContent = "스냅샷 요청 실패 · 내장 data.js 스냅샷 사용 · 스냅샷 기준일 " + D.week;
     } else if (kind === "slow") {
       b.classList.add("show", "info");
-      b.innerHTML = '<span><b>느린 응답</b> — GenRank 스냅샷을 불러오는 중입니다…</span>';
+      b.innerHTML = '<span><b>느린 응답</b> — GenRank 스냅샷을 불러오는 중입니다…</span><button type="button" class="retry" id="btn-retry">다시 시도</button>';
       if (st) st.innerHTML = '<span class="dot" style="background:var(--gold)"></span>불러오는 중';
     } else {
       b.innerHTML = "";
       if (st) st.innerHTML = '<span class="dot"></span>데이터 정상';
       if (sub) {
         var src = (D.meta && D.meta.source) || "genrank-public-web";
-        var kindTxt = src === "genrank-api-v2" ? "GenRank API v2 자동 갱신 스냅샷" : "GenRank.com 공개 지수 페이지 오프라인 스냅샷 · 실시간 API 아님";
-        sub.textContent = kindTxt + " · meta.source: " + src + " · 측정 주 " + D.week + " · " + D.edition + " 에디션 · 생성 " + fmtBuilt() + " KST";
+        var kindTxt = src === "genrank-api-v2" ? "GenRank API v2 스냅샷" : "GenRank.com 공개 지수 페이지 오프라인 스냅샷 · 실시간 API 아님";
+        sub.textContent = kindTxt + " · meta.source: " + src + " · 스냅샷 기준일 " + D.week + " · " + D.edition + " 에디션 · 생성 " + fmtBuilt() + " KST";
       }
     }
     var rb = $("#btn-retry");
-    if (rb) rb.addEventListener("click", retry);
+    if (rb) rb.addEventListener("click", function () {
+      if (kind === "network" || kind === "data-empty") retryData(); else retry();
+    });
+  }
+
+  // ---------------------------------------------------------------- data fetch · fallback
+  // data.js(내장 스냅샷)로 먼저 그리고, 같은 오리진의 data/snapshot.json 을 fetch 해
+  // 네트워크 오류·빈 rankings 응답·느린 응답을 실제로 구분해 안내한다(실패해도 내장 스냅샷으로 계속).
+  var dataState = "embedded";
+  window.__spoonDataState = dataState;
+  var fetching = false;
+
+  function snapshotUsable(snap) {
+    try {
+      var cats = snap && snap.langs && snap.langs.ko && snap.langs.ko.categories;
+      if (!cats) return false;
+      var keys = Object.keys(cats);
+      if (!keys.length) return false;
+      var ranked = 0;
+      keys.forEach(function (k) {
+        var c = cats[k];
+        if (c && Array.isArray(c.rankings) && c.rankings.length && c.questions) ranked++;
+      });
+      return ranked >= 10;
+    } catch (e) { return false; }
+  }
+
+  function applyFetchedSnapshot(snap) {
+    try {
+      var ko = snap.langs.ko;
+      D.categories = ko.categories;
+      D.order = ko.order;
+      D.week = ko.week;
+      D.edition = ko.edition;
+      D.weeks = ko.weeks;
+      if (snap.meta) D.meta = snap.meta;
+      window.dispatchEvent(new CustomEvent("spoon:data", { detail: { source: "snapshot.json" } }));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function refreshData() {
+    if (fetching) return Promise.resolve(window.__spoonDataState);
+    if (typeof fetch !== "function" || location.protocol === "file:") return Promise.resolve(window.__spoonDataState);
+    fetching = true;
+    var ctrl = null;
+    try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
+    var slowTimer = setTimeout(function () {
+      if (fetching) { dataState = "fallback-slow"; window.__spoonDataState = dataState; setBanner("slow"); }
+    }, 1200);
+    var abortTimer = setTimeout(function () { if (ctrl) { try { ctrl.abort(); } catch (e) { } } }, 5000);
+    return fetch("data/snapshot.json", { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (snap) {
+        clearTimeout(slowTimer); clearTimeout(abortTimer); fetching = false;
+        if (!snapshotUsable(snap)) {
+          dataState = "fallback-empty"; window.__spoonDataState = dataState; setBanner("data-empty");
+          return dataState;
+        }
+        if (applyFetchedSnapshot(snap)) {
+          dataState = "fetched"; window.__spoonDataState = dataState; setBanner("normal");
+          return dataState;
+        }
+        dataState = "fallback-empty"; window.__spoonDataState = dataState; setBanner("data-empty");
+        return dataState;
+      })
+      .catch(function () {
+        clearTimeout(slowTimer); clearTimeout(abortTimer); fetching = false;
+        dataState = "fallback-error"; window.__spoonDataState = dataState; setBanner("network");
+        return dataState;
+      });
+  }
+
+  function retryData() {
+    setBanner("normal");
+    refreshData();
   }
 
   function fmtBuilt() {
@@ -875,7 +959,16 @@
     setBanner("normal");
     syncControls();
     renderResult();
+    refreshData();
   }
+
+  // 게임(game.js)과 공유하는 인터페이스
+  window.SpoonApp = {
+    refreshData: refreshData,
+    retryData: retryData,
+    setBanner: setBanner,
+    onGameStart: function () { /* 계산기는 백그라운드에서 이미 렌더된 상태 유지 */ }
+  };
 
   readURL();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

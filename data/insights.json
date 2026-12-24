@@ -1,0 +1,237 @@
+{
+ "schema": 1,
+ "generated_at": "2026-12-24T14:11:28+09:00",
+ "snapshot": {
+  "week": "2026-12-20",
+  "edition": "2026-12-20",
+  "generated_at": "2026-12-23T16:00:57+09:00",
+  "source": "genrank-api-v2",
+  "api_calls": 34
+ },
+ "totals": {
+  "categories": 16,
+  "ranked_entries": 160,
+  "previous_rank_present": 160,
+  "questions_listed": 123,
+  "questions_total": 242,
+  "brands_total": 7165,
+  "multi_category_brands": 12
+ },
+ "facts": [
+  {
+   "id": "rank_churn",
+   "slot": 1,
+   "badge": "53.8%",
+   "badge_label": "한 주 만에 순위가 바뀐 칸",
+   "title": "한 주 만에 160칸 중 86칸(53.8%)이 순위를 바꿨다",
+   "short": "GenRank 16개 지수 상위 10위 160칸 중 86칸(53.8%)이 지난주와 달라졌어요. 상승 43 · 하락 43 · 유지 74, 1위 교체 2곳(세종시 2→1위, 카카오뱅크 2→1위).",
+   "detail": "스냅샷의 previous_rank와 이번 rank를 160칸 전부 비교했습니다. 1위가 바뀐 곳은 2곳이며, ‘세종시’(동네 및 주거 지역)·‘카카오뱅크’(은행 및 뱅킹) 모두 지난주 2위에서 1위로 올라섰고, 지난주 10위 밖에서 이번 주 10위 안으로 들어온 브랜드는 5개입니다. 가장 크게 오른 브랜드는 Dothome(호스팅, 클라우드 및 도메인, 18위→8위, ▲10), 가장 크게 내린 브랜드는 밍글스(식당) — 6위→9위(▼3)입니다.",
+   "denominator": "16개 지수 × 상위 10위 = 160개 순위 칸 (previous_rank 존재 160건)",
+   "as_of": "2026-12-20",
+   "basis": [
+    {
+     "label": "순위 변동",
+     "value": "86 / 160칸 (53.8%)"
+    },
+    {
+     "label": "상승 / 하락 / 유지",
+     "value": "43 / 43 / 74"
+    },
+    {
+     "label": "1위 교체",
+     "value": "2곳 — 세종시(동네 및 주거 지역) 2→1위 · 카카오뱅크(은행 및 뱅킹) 2→1위"
+    },
+    {
+     "label": "10위 밖 → 10위 안 진입",
+     "value": "5개 — Dothome 18→8위 · 요기요 11→7위 · 본죽&비빔밥 12→10위 · 금융감독원 12→10위 · 바디채널 12→10위"
+    },
+    {
+     "label": "최대 상승",
+     "value": "Dothome — 호스팅, 클라우드 및 도메인, 18위→8위 (▲10)"
+    },
+    {
+     "label": "최대 하락",
+     "value": "밍글스 — 식당, 6위→9위 (▼3)"
+    }
+   ],
+   "links": [
+    {
+     "label": "GenRank.com — 호스팅, 클라우드 및 도메인 지수 (최대 상승 Dothome)",
+     "url": "https://www.genrank.com/ko-kr/c/services-hosting"
+    },
+    {
+     "label": "GenRank.com — 동네 및 주거 지역 지수 (1위 교체 세종시)",
+     "url": "https://www.genrank.com/ko-kr/c/places-realestate"
+    }
+   ]
+  },
+  {
+   "id": "top_gap",
+   "slot": 2,
+   "badge": "×1.99",
+   "badge_label": "1위가 2위를 앞선 배율 최대",
+   "title": "1위 독주 vs 1.1점 박빙 — 지수마다 쏠림이 정반대다",
+   "short": "가장 벌어진 곳은 ‘피트니스 및 트레이닝 서비스’ — 스포애니 460.0점이 2위 짐박스(230.9점)의 1.99배. 가장 박빙인 곳은 ‘동네 및 주거 지역’ — 세종시 77.4점과 신림 76.2점, 원본 점수 차 1.1점(1.5%)예요.",
+   "detail": "16개 지수 각각의 1위 점수를 2위 점수로 나눈 배율의 평균은 ×1.21입니다. 배율이 가장 작은 두 곳은 ‘동네 및 주거 지역’(×1.01, 1.1점 차)와 ‘은행 및 뱅킹’(×1.02, 5.3점 차)로, 1위가 바뀌어도 이상하지 않을 만큼 2위와 붙어 있습니다. 반대로 ‘피트니스 및 트레이닝 서비스’는 1위 스포애니(460.0점)가 2위 짐박스(230.9점)와 229.0점 벌어져 있어, AI 답변이 한 브랜드로 쏠린 지수로 읽을 수 있습니다.",
+   "denominator": "16개 지수 각각의 1위 점수 ÷ 2위 점수 (각 지수 상위 10위 스냅샷)",
+   "as_of": "2026-12-20",
+   "basis": [
+    {
+     "label": "최대 격차",
+     "value": "피트니스 및 트레이닝 서비스 — 스포애니 460.0점 vs 짐박스 230.9점 (×1.99, 229.0점 차)"
+    },
+    {
+     "label": "최소 격차",
+     "value": "동네 및 주거 지역 — 세종시 77.4점 vs 신림 76.2점 (×1.01, 1.1점 차)"
+    },
+    {
+     "label": "두 번째로 박빙",
+     "value": "은행 및 뱅킹 — 카카오뱅크 vs 토스뱅크, 5.3점 차 (×1.02)"
+    },
+    {
+     "label": "16개 지수 배율 평균",
+     "value": "×1.21"
+    }
+   ],
+   "links": [
+    {
+     "label": "GenRank.com — 피트니스 및 트레이닝 서비스 지수 (스포애니)",
+     "url": "https://www.genrank.com/ko-kr/c/services-fitness"
+    },
+    {
+     "label": "GenRank.com — 동네 및 주거 지역 지수 (세종시)",
+     "url": "https://www.genrank.com/ko-kr/c/places-realestate"
+    }
+   ]
+  },
+  {
+   "id": "question_keywords",
+   "slot": 3,
+   "badge": "25.2%",
+   "badge_label": "질문에 '조건·비용' 단어가 들어간 비율",
+   "title": "AI에게 묻는 123개 질문 중 31개(25.2%)는 '얼마·어디가 싼지'를 묻는다",
+   "short": "GenRank가 실제로 물어본 질문 123개 중 31개(25.2%)에 금리·수수료·가격·안전 같은 조건 단어가 들어 있어요. '추천·순위'만 묻는 질문은 51개(41.5%)입니다.",
+   "detail": "16개 지수에 연결된 질문 원문 123개를 셌습니다(카테고리 questions_count 합계 242개 중 API가 상위 목록으로 준 123개, 50.8% 표본). 금리·대출·이자 13개, 수수료·요금·가격 17개, 안전·걱정·신용 2개, 세금·절세 0개가 조건 단어를 포함하며(중복 포함 합계), 한 질문에 여러 단어가 겹쳐 중복을 뺀 질문은 31개(25.2%)입니다. 예: ‘예적금 금리 높은 은행 추천해 줘’, ‘내 집 마련에 가성비 좋은 지역은?’.",
+   "denominator": "API 질문 목록 16개 지수 × 7~8개 = 123개 (questions_count 합계 242개)",
+   "as_of": "2026-12-20",
+   "basis": [
+    {
+     "label": "질문 목록",
+     "value": "123개 (카테고리 questions_count 합계 242개)"
+    },
+    {
+     "label": "금리·대출·이자",
+     "value": "13개 (10.6%)"
+    },
+    {
+     "label": "수수료·요금·가격",
+     "value": "17개 (13.8%)"
+    },
+    {
+     "label": "안전·걱정·신용",
+     "value": "2개 (1.6%)"
+    },
+    {
+     "label": "세금·절세",
+     "value": "0개 (0.0%)"
+    },
+    {
+     "label": "조건 단어 포함 질문(중복 제거)",
+     "value": "31 / 123개 (25.2%)"
+    },
+    {
+     "label": "'추천·순위' 단어 포함 질문",
+     "value": "51 / 123개 (41.5%)"
+    },
+    {
+     "label": "추천·순위만 있고 조건 단어 없음",
+     "value": "43개 (35.0%)"
+    }
+   ],
+   "links": [
+    {
+     "label": "GenRank.com — 질문 “예적금 금리 높은 은행 추천해 줘”",
+     "url": "https://www.genrank.com/ko-kr/q/financial-banks-transactional-general"
+    },
+    {
+     "label": "GenRank.com — 질문 “내 집 마련에 가성비 좋은 지역은?”",
+     "url": "https://www.genrank.com/ko-kr/q/areas-offer-value-homebuyers-ko"
+    }
+   ]
+  },
+  {
+   "id": "concentration",
+   "slot": 4,
+   "badge": "22.7%",
+   "badge_label": "상위 10위 점수 합 중 1위 몫 최대",
+   "title": "1위 몫은 지수마다 11.7%에서 22.7% — '1위'의 무게가 다르다",
+   "short": "상위 10위 점수 합에서 1위가 차지하는 몫은 ‘통신’ KT(22.7%)가 가장 크고, ‘동네 및 주거 지역’ 세종시(11.7%)가 가장 작아요. 1위 점수 ÷ 10위 점수는 ‘영상 스트리밍 앱’가 7.9배로 가장 컸습니다.",
+   "detail": "각 지수 상위 10위 점수를 모두 더한 값(분모) 대비 1위 점수의 몫을 계산했습니다. ‘통신’는 1위 KT(632.1점)가 상위 10위 합 2,786.8점의 22.7%를 차지해 AI 답변이 가장 쏠린 지수이고, ‘동네 및 주거 지역’는 1위 세종시(77.4점)의 몫이 11.7%로 가장 낮아 상위권이 넓게 퍼져 있습니다. 16개 지수 브랜드 수 합계는 7,165개이며, 2개 이상 지수 상위 10위에 동시에 오른 브랜드는 12개(가장 많은 4개 지수: KB국민은행, 신한은행, 하나은행)입니다.",
+   "denominator": "16개 지수 각각 상위 10위 점수 합 (총 160개 점수) · 브랜드 수 합계 7,165개",
+   "as_of": "2026-12-20",
+   "basis": [
+    {
+     "label": "1위 몫 최대",
+     "value": "통신 — KT 632.1점 / 상위10 합 2,786.8점 = 22.7%"
+    },
+    {
+     "label": "1위 몫 최소",
+     "value": "동네 및 주거 지역 — 세종시 77.4점 / 상위10 합 661.5점 = 11.7%"
+    },
+    {
+     "label": "1위 ÷ 10위 최대",
+     "value": "영상 스트리밍 앱 — 7.9배 (437.0점 ÷ 55.2점)"
+    },
+    {
+     "label": "2개 이상 지수 동시 진입 브랜드",
+     "value": "12개 · 4개 지수 동시 진입: KB국민은행, 신한은행, 하나은행"
+    },
+    {
+     "label": "16개 지수 브랜드 수 합계",
+     "value": "7,165개"
+    }
+   ],
+   "links": [
+    {
+     "label": "GenRank.com — 통신 지수 (KT)",
+     "url": "https://www.genrank.com/ko-kr/c/services-telecom"
+    },
+    {
+     "label": "GenRank.com — 영상 스트리밍 앱 지수 (넷플릭스)",
+     "url": "https://www.genrank.com/ko-kr/c/software-entertainment-videostreaming"
+    }
+   ]
+  }
+ ],
+ "cross": {
+  "brand": "KB국민은행",
+  "appearances": [
+   {
+    "category": "services-financial",
+    "cat_name": "금융 서비스",
+    "rank": 1,
+    "score": 577.9982
+   },
+   {
+    "category": "services-financial-advisors",
+    "cat_name": "재무설계 및 자산관리",
+    "rank": 1,
+    "score": 109.6075
+   },
+   {
+    "category": "services-financial-banks",
+    "cat_name": "은행 및 뱅킹",
+    "rank": 3,
+    "score": 228.7804
+   },
+   {
+    "category": "services-financial-loans",
+    "cat_name": "대출 서비스",
+    "rank": 2,
+    "score": 163.8273
+   }
+  ],
+  "note": "스냅샷 상위 10위 안에 4개 지수에서 등장"
+ },
+ "how": "scripts/build_insights.py — data/snapshot.json (GenRank API v2 응답 캐시)만 계산. 지어낸 수치 0건."
+}

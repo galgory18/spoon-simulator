@@ -1,0 +1,104 @@
+{
+ "url": "https://galgory18.github.io/spoon-simulator/",
+ "viewport": {
+  "width": 390,
+  "height": 844,
+  "deviceScaleFactor": 2,
+  "isMobile": true
+ },
+ "frames": 194,
+ "duration": 11.9015,
+ "events": [
+  {
+   "name": "anchors",
+   "t": 0.007,
+   "tA": 1868,
+   "tB": 2066,
+   "tC": 3994,
+   "tD": 3132
+  },
+  {
+   "name": "landed_A",
+   "t": 3.602,
+   "y": 1868
+  },
+  {
+   "name": "landed_B",
+   "t": 7.003,
+   "y": 2066
+  },
+  {
+   "name": "landed_C",
+   "t": 9.602,
+   "y": 3994
+  },
+  {
+   "name": "landed_D",
+   "t": 11.902,
+   "y": 3132
+  }
+ ],
+ "checks": {
+  "w": 390,
+  "h": 844,
+  "dpr": 2,
+  "scrollHeight": 16314,
+  "has202652": false,
+  "quickstart": [
+   14,
+   856,
+   362,
+   240
+  ],
+  "comparePure": [
+   195,
+   1182,
+   180,
+   45
+  ],
+  "resultRoot": [
+   14,
+   1928,
+   362,
+   4629
+  ],
+  "nwBig": [
+   14,
+   1987,
+   362,
+   48
+  ],
+  "chart": [
+   14,
+   2216,
+   362,
+   222
+  ],
+  "compareConds": [
+   14,
+   3148,
+   362,
+   860
+  ],
+  "reasons": [
+   14,
+   4084,
+   362,
+   437
+  ],
+  "sticky": [
+   0,
+   788,
+   390,
+   56
+  ],
+  "stickyText": "10년 뒤 순자산 | 7,643만 원 | 동수저 → 동수저 · 제자리 | 공식 계산 분산 대비 −4,397만 원",
+  "stickyVisible": "flex"
+ },
+ "anchors": {
+  "tA": 1868,
+  "tB": 2066,
+  "tC": 3994,
+  "tD": 3132
+ }
+}
